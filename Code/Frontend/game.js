@@ -1,194 +1,23 @@
-const $ = (id) => document.getElementById(id);
 let level = 0,
   n = 0,
   room,
   players,
   boss,
   checkpoint = 0,
-  mode = "menu",
-  muted = false,
-  track,
-  fx;
+  mode = "menu";
 let elapsed = 0,
   age = 0,
   shots = [],
   particles = [],
   shake = 0,
   notice = "",
-  ttl = 0,
-  previous = "";
+  ttl = 0;
 const keys = new Set(),
   pressed = new Set();
 const controls = [
   ["KeyA", "KeyD", "KeyW", "KeyS", "KeyF", "KeyQ"],
   ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyL", "KeyK"],
 ];
-function save(data) {
-  try {
-    localStorage.setItem("dk1", JSON.stringify(data));
-  } catch {}
-}
-function read() {
-  try {
-    return JSON.parse(localStorage.getItem("dk1"));
-  } catch {
-    return null;
-  }
-}
-function sound(freq, duration = 0.09, end = 60) {
-  if (!fx || muted) return;
-  const o = fx.createOscillator(),
-    v = fx.createGain(),
-    t = fx.currentTime;
-  o.type = "triangle";
-  o.frequency.value = freq;
-  o.frequency.exponentialRampToValueAtTime(end, t + duration);
-  v.gain.value = 0.08;
-  v.gain.exponentialRampToValueAtTime(0.001, t + duration);
-  o.connect(v).connect(fx.destination);
-  o.start();
-  o.stop(t + duration);
-}
-function music() {
-  track?.pause();
-  track = null;
-  const src = realms[level][10];
-  if (!src) return;
-  track = new Audio(src);
-  track.volume = 0.35;
-  track.loop = true;
-  track.muted = muted;
-  track.play().catch(() => {});
-}
-function toggle() {
-  muted = !muted;
-  if (track) track.muted = muted;
-  $("waves").setAttribute(
-    "d",
-    muted ? "M16 9l6 6m0-6-6 6" : "M15 8q4 4 0 8M18 5q7 7 0 14",
-  );
-  if (!muted) sound(420);
-}
-$("audio").onclick = toggle;
-$("full").onclick = () =>
-  document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
-function panel(state, title, body, label, action, more = "") {
-  mode = state;
-  keys.clear();
-  pressed.clear();
-  $("panel").hidden = false;
-  $("panel").innerHTML =
-    "<h2>" +
-    title +
-    "</h2>" +
-    body +
-    '<button id="resume">' +
-    label +
-    "</button>" +
-    more;
-  $("resume").onclick = action;
-}
-function resume() {
-  mode = "play";
-  $("panel").hidden = true;
-  track?.play().catch(() => {});
-}
-function duration() {
-  return Math.floor(elapsed / 60) + " min " + Math.floor(elapsed % 60) + " s";
-}
-function pause() {
-  let menu = mode === "menu";
-  track?.pause();
-  panel(
-    menu ? "help" : "pause",
-    menu ? "Steuerung" : "Pause · " + duration(),
-    "<p><b>Glut · A / D laufen · W springen · S Schild · F Angriff · Q Waffe</b><br><i>Frost · ← / → laufen · ↑ Doppelsprung · ↓ schnell fallen · L Angriff · K Waffe</i></p><p>Beide zum Tor rechts. Auf gleichfarbigen Runen gleichzeitig unten halten. Leuchtfeuer speichern automatisch. Ab dem zweiten Sieg löst unten + Angriff einen Spurt aus.</p><p>Esc Pause · M Ton · Angriffe können gehalten werden</p>",
-    menu ? "Zurück" : "Weiter",
-    menu
-      ? () => {
-          mode = "menu";
-          $("panel").hidden = true;
-        }
-      : resume,
-    menu
-      ? ""
-      : '<button id="retry">Zum Leuchtfeuer</button><button id="quit">Hauptmenü</button>',
-  );
-  if (!menu) {
-    $("retry").onclick = () => {
-      reset();
-      resume();
-    };
-    $("quit").onclick = () => location.reload();
-  }
-}
-$("help").onclick = pause;
-function start(data) {
-  fx ??= new AudioContext();
-  fx.resume();
-  elapsed = data?.elapsed ?? 0;
-  level = data?.level ?? 0;
-  checkpoint = data?.n ?? 0;
-  players = [0, 1].map((id) => ({
-    id,
-    hp: 5,
-    weapon: data?.weapons[id] ?? -1,
-  }));
-  $("menu").hidden = true;
-  $("hud").hidden = false;
-  landscape(level);
-  music();
-  loadRoom(checkpoint);
-  resume();
-}
-$("play").onclick = () => {
-  const data = read();
-  if (!data) return start();
-  panel(
-    "save",
-    "Leuchtfeuer",
-    "<p>" + realms[data.level][0] + " · Raum " + (data.n + 1) + "</p>",
-    "Fortsetzen",
-    () => start(data),
-    '<button id="fresh">Neues Spiel</button>',
-  );
-  $("fresh").onclick = () => {
-    save(null);
-    start();
-  };
-};
-addEventListener("keydown", (e) => {
-  const k = e.code;
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (
-    k === "Enter" &&
-    !e.repeat &&
-    mode !== "play" &&
-    document.activeElement.tagName !== "BUTTON"
-  ) {
-    (mode === "menu" ? $("play") : $("resume"))?.click();
-    return;
-  }
-  if (k === "Escape" && !e.repeat) {
-    if (mode === "play") pause();
-    else if (["help", "pause"].includes(mode)) $("resume").click();
-  }
-  if (k === "KeyM" && !e.repeat) toggle();
-  if (!controls.flat().includes(k)) return;
-  e.preventDefault();
-  if (mode === "play" && !e.repeat) {
-    keys.add(k);
-    pressed.add(k);
-  }
-});
-addEventListener("keyup", (e) => keys.delete(e.code));
-addEventListener("blur", () => {
-  keys.clear();
-  pressed.clear();
-  if (mode === "play") pause();
-});
 function announce(msg) {
   notice = msg;
   ttl = 3;
@@ -205,6 +34,10 @@ function spawn(p, x, y) {
     inv: 1,
     cool: 0,
     swing: 0,
+    queued: 0,
+    facing: 1,
+    contacts: new Set(),
+    blockCD: 0,
     dash: 0,
     dashCD: 0,
     guard: false,
@@ -226,6 +59,7 @@ function loadRoom(num) {
     if (level >= 6) p.hp = Math.min(5, p.hp + 1);
   }
   if (!n || room.rest || n === 8) {
+    sound("torch");
     checkpoint = n;
     players.forEach((p) => (p.hp = 5));
     save({ level, n, elapsed, weapons: players.map((p) => p.weapon) });
@@ -257,7 +91,7 @@ function reset() {
 }
 function burst(x, y, col, big = false) {
   shake = big ? 6 : 2;
-  sound(big ? 180 : 110, big ? 0.35 : 0.12, 24);
+  if (big) sound("defeat");
   for (let i = 0; i < (big ? 75 : 12); i++) {
     let a = Math.random() * 6.28,
       v = Math.random() * (big ? 175 : 75);
@@ -273,8 +107,13 @@ function burst(x, y, col, big = false) {
   }
 }
 function hurt(p, fall = false) {
+  if (p.guard && !fall && p.blockCD <= 0) {
+    sound("block");
+    p.blockCD = 0.3;
+  }
   if (p.dead || (!fall && (p.inv > 0 || p.guard || p.dash > 0))) return;
   burst(p.x, p.y - 10, p.id ? blue : red);
+  sound("hurt");
   p.inv = 1.35;
   if (fall || --p.hp <= 0) {
     p.hp = 0;
@@ -292,7 +131,7 @@ function hit(e, dmg, dir = 0, melee = false) {
     burst(e.x, e.y - 15, realms[level][4], true);
     if (level >= 11 && melee)
       players.forEach((p) => (p.hp = Math.min(5, p.hp + 1)));
-  } else sound(120);
+  } else sound("impact");
 }
 const targets = () => (boss ? [boss] : room.foes);
 function shot(x, y, vx, vy, color, r = 3, kind = "normal", life = 5) {
@@ -302,7 +141,11 @@ function attack(p) {
   const w = p.weapon;
   p.cool = [0.32, 0.48, 0.41][w];
   p.swing = 0.19;
-  sound(w === 2 ? 260 : 450);
+  sound(["blade", "spear", "shot"][w]);
+  if (w === 0) {
+    beginSwing(p);
+    return;
+  }
   if (w === 2) {
     const aim = targets()
       .filter((e) => e.life > 0 && (e.x - p.x) * p.dir > 0)
@@ -327,12 +170,8 @@ function attack(p) {
     for (let e of targets()) {
       let dx = (e.x - p.x) * p.dir,
         extra = boss ? 18 : 0;
-      if (
-        dx >= -9 - extra &&
-        dx < (w ? 54 : 33) + extra &&
-        abs(e.y - p.y) < 29 + extra
-      )
-        hit(e, w ? 5 : 3, p.dir, true);
+      if (dx >= -9 - extra && dx < 54 + extra && abs(e.y - p.y) < 29 + extra)
+        hit(e, 5, p.dir, true);
     }
   }
 }
@@ -346,6 +185,7 @@ function move(p, dt) {
       p.vy = -152;
       p.ground = false;
       p.inv = 2;
+      sound("return");
       p.safe = q.safe;
       if (
         q.y > 221 ||
@@ -361,12 +201,15 @@ function move(p, dt) {
     return;
   }
   const [left, right, up, down, fireKey, swap] = controls[p.id];
-  for (let k of ["cool", "inv", "swing", "dash", "dashCD", "grace"]) p[k] -= dt;
+  for (let k of ["cool", "inv", "swing", "dash", "dashCD", "grace", "blockCD"])
+    p[k] -= dt;
   const axis = Number(keys.has(right)) - Number(keys.has(left)),
     low = keys.has(down);
   if (axis) p.dir = axis;
-  if (pressed.has(swap) && p.weapon >= 0)
+  if (pressed.has(swap) && p.weapon >= 0 && level > 0) {
+    p.queued = p.swing = 0;
     p.weapon = (p.weapon + 1) % (level >= 3 ? 3 : level ? 2 : 1);
+  }
   if (level >= 2 && low && pressed.has(fireKey) && p.dashCD <= 0) {
     p.dash = 0.14;
     p.dashCD = 1;
@@ -385,16 +228,18 @@ function move(p, dt) {
     p.ground = false;
     p.grace = 0;
     p.jumps++;
-    sound(220, 0.13, 560);
+    sound("jump");
   }
+  const held = keys.has(fireKey);
   if (
-    keys.has(fireKey) &&
-    !p.guard &&
-    p.cool <= 0 &&
-    p.weapon >= 0 &&
-    p.dash <= 0
+    readySword(p, pressed.has(fireKey), held, dt) ||
+    (p.weapon > 0 && held && !p.guard && p.cool <= 0 && p.dash <= 0)
   )
     attack(p);
+  if (p.weapon === 0 && p.swing > 0) {
+    for (const foe of targets())
+      if (bladeContact(p, foe, !!boss)) hit(foe, 3, p.facing, true);
+  }
   let drift =
     level === 7
       ? sin(age * 2) * 22
@@ -425,6 +270,7 @@ function move(p, dt) {
   p.ground = false;
   for (let f of room.platforms) {
     if (p.x >= f.x - 3 && p.x <= f.x + f.w + 3 && old <= f.y && p.y >= f.y) {
+      if (p.vy > 108) sound("land");
       if (level >= 9 && p.vy > 148)
         for (let e of targets()) if (abs(e.x - p.x) < 60) hit(e, 2);
       p.y = f.y;
@@ -443,11 +289,12 @@ function move(p, dt) {
   if (!level && n === 2 && p.weapon === -1 && p.x >= 52) {
     players.forEach((q) => (q.weapon = 0));
     burst(57, room.platforms[0].y - 10, gold);
+    sound("pickup");
     announce("Schwert gefunden · F und L angreifen");
   }
 }
 function enemyTurn(e, dt) {
-  e.flash -= dt;
+  if (e.flash > 0) e.flash -= dt;
   if (e.burn > 0) {
     e.burn -= dt;
     if (e.burn <= 0) hit(e, 1);
@@ -644,26 +491,6 @@ function project(s, dt) {
     }
   return s.life > 0 && s.x > -10 && s.x < 490 && s.y < 280 && s.y > -100;
 }
-function victory() {
-  const r = realms[level];
-  players.forEach((p) => {
-    if (level === 0) p.weapon = 1;
-    if (level === 2) p.weapon = 2;
-  });
-  panel(
-    "victory",
-    r[7] + " besiegt",
-    "<p>◆ Gemeinsam erhalten · " + r[8] + "</p><p>" + r[9] + "</p>",
-    "Weiter · " + realms[level + 1][0],
-    () => {
-      level++;
-      landscape(level);
-      music();
-      loadRoom(0);
-      resume();
-    },
-  );
-}
 function update(dt) {
   elapsed += dt;
   age += dt;
@@ -701,9 +528,10 @@ function update(dt) {
     room.open = true;
     if (room.high) {
       const f = room.platforms[3];
-      room.platforms.push({ x: f.x, y: f.y + 78, w: 78 });
+      room.platforms.push({ x: f.x, y: f.y + 78, w: f.w, ledge: true });
     }
     burst(448, room.platforms[4].y - 15, gold);
+    sound("seal");
     announce("Siegel gebrochen");
   }
   if (
@@ -711,17 +539,10 @@ function update(dt) {
     !room.foes.length &&
     (!room.lock || room.open)
   ) {
+    sound("gate");
     if (room.end) {
       save(null);
-      panel(
-        "end",
-        "Doppelklinge",
-        "<p>Zwölf Reiche befreit. Zwei Klingen im Morgenlicht.<br>Spielzeit · " +
-          duration() +
-          "</p>",
-        "Hauptmenü",
-        () => location.reload(),
-      );
+      endGame();
     } else loadRoom(n + 1);
   }
 }
@@ -735,19 +556,3 @@ function onRune(p) {
     keys.has(controls[p.id][3])
   );
 }
-landscape(0, true);
-let last = 0;
-function frame(now) {
-  let dt = Math.min(0.066, (now - last) / 1000);
-  last = now;
-  time += dt;
-  while (mode === "play" && dt > 0) {
-    let step = Math.min(1 / 120, dt);
-    update(step);
-    pressed.clear();
-    dt -= step;
-  }
-  render();
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);

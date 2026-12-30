@@ -2,10 +2,10 @@
 const realms = [
   [
     "Mondforst",
-    "#101333",
-    "#429eae",
-    "#193754",
-    "#73fdda",
+    "#0d1925",
+    "#628f98",
+    "#234354",
+    "#a9dbbc",
     "Moos trägt euch sicher",
     "Dornwolf",
     "Geweihkönig",
@@ -14,10 +14,10 @@ const realms = [
   ],
   [
     "Regenwacht",
-    "#131c39",
-    "#8198ca",
-    "#343961",
-    "#98caff",
+    "#111c2a",
+    "#869caa",
+    "#304154",
+    "#b1d5e9",
     "Nasser Stein bremst langsam",
     "Gargoyle",
     "Kettenturm",
@@ -26,9 +26,9 @@ const realms = [
   ],
   [
     "Eisenwerk",
-    "#301326",
-    "#eb733b",
-    "#572938",
+    "#29171a",
+    "#d48551",
+    "#51332c",
     "#ffcb59",
     "Förderbänder ziehen abwechselnd",
     "Automat",
@@ -38,8 +38,8 @@ const realms = [
   ],
   [
     "Fremdmond",
-    "#1d124d",
-    "#af71ed",
+    "#1f1b3c",
+    "#9e82c1",
     "#452969",
     "#db99ff",
     "Geringe Schwerkraft",
@@ -50,9 +50,9 @@ const realms = [
   ],
   [
     "Glaswüste",
-    "#632542",
+    "#562f2f",
     "#ffc474",
-    "#883e3a",
+    "#925237",
     "#ffe99a",
     "Sand verlangsamt euch",
     "Skorpion",
@@ -74,9 +74,9 @@ const realms = [
   ],
   [
     "Eisgrat",
-    "#172754",
+    "#162843",
     "#aadfff",
-    "#34568b",
+    "#425f76",
     "#d1fcff",
     "Glatteis verlängert den Bremsweg",
     "Eisfuchs",
@@ -86,9 +86,9 @@ const realms = [
   ],
   [
     "Donnerkliff",
-    "#211d49",
+    "#1e2330",
     "#8b8ba8",
-    "#343055",
+    "#414656",
     "#fff590",
     "Wind wechselt die Richtung",
     "Sturmkrähe",
@@ -98,9 +98,9 @@ const realms = [
   ],
   [
     "Feuerschlund",
-    "#270b24",
+    "#241519",
     "#fb4926",
-    "#5b1930",
+    "#592524",
     "#ff9041",
     "Thermik hebt euch über Spalten",
     "Salamander",
@@ -110,7 +110,7 @@ const realms = [
   ],
   [
     "Prismagrotte",
-    "#101848",
+    "#102037",
     "#38b5c4",
     "#273269",
     "#66fffa",
@@ -122,7 +122,7 @@ const realms = [
   ],
   [
     "Nachtchor",
-    "#110c29",
+    "#191421",
     "#81416f",
     "#321d4b",
     "#fa8ddc",
@@ -134,7 +134,7 @@ const realms = [
   ],
   [
     "Sonnenhof",
-    "#472152",
+    "#4d3544",
     "#ffac64",
     "#753355",
     "#ffe079",
@@ -146,7 +146,7 @@ const realms = [
   ],
   [
     "Morgenhain",
-    "#315994",
+    "#405970",
     "#ffcc92",
     "#375371",
     "#ffda7e",
@@ -161,28 +161,12 @@ const red = "#ff644d",
   blue = "#51daff",
   gold = "#ffd77d";
 const weapons = ["Schwert", "Speer", "Gewehr"];
-const layouts = [
-  [215, 194, 163, 193, 215],
-  [210, 168, 135, 172, 212],
-  [220, 185, 210, 171, 140],
-  [186, 216, 179, 142, 181],
-  [213, 174, 207, 168, 205],
-  [206, 164, 128, 165, 124],
-  [200, 215, 173, 207, 166],
-  [170, 131, 171, 211, 175],
-  [214, 174, 134, 176, 139],
-];
 const arena = 16;
 function buildRoom(level, n) {
   const intro = !level && n === 0,
     fight = n === arena,
     rest = n === arena - 1,
     end = level === 12;
-  let ys = layouts[(n * 5 + level * 2) % layouts.length];
-  if (intro) ys = layouts[0];
-  if (rest || fight) ys = [216, 216, 216, 216, 216];
-  const platforms = ys.map((y, i) => ({ x: i * 98, y, w: i === 4 ? 88 : 78 }));
-  if (rest || fight) platforms.forEach((p) => (p.w = 98));
   const lock =
     !fight &&
     !rest &&
@@ -190,37 +174,28 @@ function buildRoom(level, n) {
     ((n % 3 === 0 && n > 0) || (level > 0 && n % 4 === 1));
   // The high blue seal requires Frost's second jump. Glut opens a return path.
   const high = lock && n >= 5;
-  if (high) {
-    platforms[2].y = Math.max(161, platforms[2].y);
-    platforms[3].y = platforms[2].y - 78;
-    platforms[4].y = platforms[2].y;
-  }
-  // Vary the approach to each ledge without narrowing the landing area of a seal.
-  if (!intro && !rest && !fight && !end && !lock && n > 2) {
-    for (let i = 1; i <= 3; i++) {
-      const offset = ((level * 7 + i * 13 + n * 5) % 13) - 6;
-      platforms[i].x += offset;
-      platforms[i].w -= Math.abs(offset);
-    }
-  }
+  const platforms = route(level, n, lock, high);
   const traps = [],
     foes = [];
   if (!intro && !rest && !fight && !end) {
     for (let i = 1; i <= 3; i++) {
       const p = platforms[i];
       if (lock && i !== 2) continue;
-      if ((i + n + level) % 3 === 0 || (!level && n === 1 && i === 1))
+      if (!level && n === 1 ? i === 1 : (i + n + level * 2) % 3 === 1)
         traps.push({ x: p.x + 36, base: p.x + 36, y: p.y });
-      else if (level || n >= 2)
+      else if (level || n >= 2) {
+        const post = platforms.find((f) => f.post === i) ?? p;
+        const home = post.x + post.w / 2;
         foes.push({
-          x: p.x + 46,
-          y: p.y,
-          base: p.y,
-          home: p.x + 40,
+          x: home + 6,
+          y: post.y,
+          base: post.y,
+          home,
           phase: i,
           life: 3 + Math.floor(level / 3),
           vx: 0,
         });
+      }
     }
   }
   return { platforms, traps, foes, rest, fight, end, lock, high, open: false };

@@ -9,7 +9,7 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-root = Path(__file__).resolve().parents[1]
+root = Path(__file__).resolve().parents[3]
 server = ThreadingHTTPServer(('127.0.0.1', 0), lambda *args: Handler(*args, directory=root))
 Thread(target=server.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
@@ -18,6 +18,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(f'http://127.0.0.1:{server.server_port}/')
+    page.wait_for_selector('#play')
     page.click('#help')
     page.click('#resume')
     page.click('#play')
@@ -29,7 +30,7 @@ with sync_playwright() as pw:
     page.keyboard.press('Escape')
     assert page.evaluate('mode') == 'pause'
     page.click('#resume')
-    page.evaluate((root/'tests/scenarios.js').read_text())
+    page.evaluate((root/'Code/Tests/Frontend/scenarios.js').read_text())
     assert not errors, errors
     print('Browser and game scenarios passed.')
 server.shutdown()

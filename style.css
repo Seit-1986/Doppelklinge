@@ -1,32 +1,201 @@
-@font-face{font-family:Cinzel;src:url(assets/cinzel.woff2)}
-@font-face{font-family:Plex;src:url(assets/ibm-plex-mono.woff2)}
-*{box-sizing:border-box}
-body{margin:0;display:grid;place-items:center;height:100dvh;background:#050914;color:#ffedc8;font:600 1rem Plex,monospace}
-main{width:min(100vw,177.77778dvh);aspect-ratio:16/9;position:relative;container-type:size;overflow:hidden}
-canvas,section{position:absolute;inset:0;width:100%;height:100%;text-align:center;image-rendering:pixelated}
-[hidden]{display:none!important}
-#menu{padding-top:6cqw;text-shadow:0 .2cqw .5cqw #07081c}
-.rule,.subtitle{font-size:1.04cqw;letter-spacing:.33em;color:#ffcf80}
-.rule{display:flex;align-items:center;justify-content:center;gap:1.4cqw}
-.rule:before,.rule:after{content:'';width:8cqw;height:1px;background:linear-gradient(90deg,transparent,#f6bd63);box-shadow:0 0 1cqw #ffb973}
-.rule:after{transform:rotate(180deg)}
-h1,h2,button{font-family:Cinzel,serif;font-weight:600}
-h1{text-transform:uppercase;font-size:8.1cqw;line-height:1.18;margin:.25cqw 0 0;letter-spacing:-.04em;background:linear-gradient(#fffce7 30%,#ffdf95 65%,#dd9042 86%);background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 .28cqw #683423) drop-shadow(0 .38cqw #100b21) drop-shadow(0 0 1.2cqw #120a21)}
-.subtitle{color:#fff3d4;font-size:1.1cqw}
-button{color:inherit;cursor:pointer;background:#0b1528df;border:1px solid #b29467;padding:.65cqw 1.6cqw;font-size:1.33cqw}
-#play,#help{display:block;position:absolute;left:50%;transform:translateX(-50%);width:21cqw}
-#play,#resume{background:linear-gradient(#ffe5a0,#efac58);color:#28162a;box-shadow:inset 0 0 0 .19cqw #603622,0 0 1.6cqw #ffaf533d;border:.15cqw solid #ffdc8d}
-#play{white-space:nowrap;padding-inline:0;width:23cqw;bottom:6.3cqw;font-size:1.78cqw}
-#play:before,#play:after{content:'◆';font-size:.87cqw;vertical-align:middle;margin:0 1cqw}
-#help{bottom:2cqw}
-button:hover,button:focus-visible{filter:brightness(1.25);border-color:#fff}
-nav{display:flex;gap:.65cqw;position:absolute;right:1.6cqw;top:1.5cqw}
-nav button{padding:.49cqw;width:3cqw;height:3cqw;border-color:#ffe6ad80}
-svg{fill:none;stroke:currentColor;stroke-width:1.8}
-#panel{background:#03081acf;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.6cqw;font-size:1.22cqw;line-height:1.8}
-h2{font-size:3.6cqw;margin:0;color:#ffda8b}
-p{margin:0;max-width:70cqw}
-b{color:#ff7761}i{color:#65e8ff;font-style:normal}
-#hud{position:absolute;top:0;width:100%;padding:1cqw 10cqw 1.5cqw 2cqw;display:flex;justify-content:space-between;font-size:1.1cqw;text-shadow:0 2px 3px #000;background:linear-gradient(#030818ed,transparent);pointer-events:none}
-#hud span{text-align:center}
-strong{font-size:1.45cqw;letter-spacing:.1em}
+@font-face {
+  font-family: Cinzel;
+  src: url(assets/cinzel.woff2);
+}
+@font-face {
+  font-family: Plex;
+  src: url(assets/ibm-plex-mono.woff2);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  background: #050914;
+  color: #ffedc8;
+  font:
+    600 1rem Plex,
+    monospace;
+}
+main {
+  width: min(100vw, 177.77778dvh);
+  aspect-ratio: 16/9;
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+}
+canvas,
+section {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  image-rendering: pixelated;
+}
+[hidden] {
+  display: none !important;
+}
+#menu {
+  padding-top: 6cqw;
+  text-shadow: 0 0.2cqw 0.5cqw #07081c;
+}
+.rule,
+.subtitle {
+  font-size: 1.04cqw;
+  letter-spacing: 0.33em;
+  color: #ffcf80;
+}
+.rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+}
+.rule:before,
+.rule:after {
+  content: "";
+  width: 8cqw;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #f6bd63);
+  box-shadow: 0 0 1cqw #ffb973;
+}
+.rule:after {
+  transform: rotate(180deg);
+}
+h1,
+h2,
+button {
+  font-family: Cinzel, serif;
+  font-weight: 600;
+}
+h1 {
+  text-transform: uppercase;
+  font-size: 8.1cqw;
+  line-height: 1.18;
+  margin: 0.25cqw 0 0;
+  letter-spacing: -0.04em;
+  background: linear-gradient(#fffce7 30%, #ffdf95 65%, #dd9042 86%);
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 0.28cqw #683423) drop-shadow(0 0.38cqw #100b21)
+    drop-shadow(0 0 1.2cqw #120a21);
+}
+.subtitle {
+  color: #fff3d4;
+  font-size: 1.1cqw;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+  background: #0b1528df;
+  border: 1px solid #b29467;
+  padding: 0.65cqw 1.6cqw;
+  font-size: 1.33cqw;
+}
+#play,
+#help {
+  display: block;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 21cqw;
+}
+#play,
+#resume {
+  background: linear-gradient(#ffe5a0, #efac58);
+  color: #28162a;
+  box-shadow:
+    inset 0 0 0 0.19cqw #603622,
+    0 0 1.6cqw #ffaf533d;
+  border: 0.15cqw solid #ffdc8d;
+}
+#play {
+  white-space: nowrap;
+  padding-inline: 0;
+  width: 23cqw;
+  bottom: 6.3cqw;
+  font-size: 1.78cqw;
+}
+#play:before,
+#play:after {
+  content: "◆";
+  font-size: 0.87cqw;
+  vertical-align: middle;
+  margin: 0 1cqw;
+}
+#help {
+  bottom: 2cqw;
+}
+button:hover,
+button:focus-visible {
+  filter: brightness(1.25);
+  border-color: #fff;
+}
+nav {
+  display: flex;
+  gap: 0.65cqw;
+  position: absolute;
+  right: 1.6cqw;
+  top: 1.5cqw;
+}
+nav button {
+  padding: 0.49cqw;
+  width: 3cqw;
+  height: 3cqw;
+  border-color: #ffe6ad80;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+#panel {
+  background: #03081acf;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1.6cqw;
+  font-size: 1.22cqw;
+  line-height: 1.8;
+}
+h2 {
+  font-size: 3.6cqw;
+  margin: 0;
+  color: #ffda8b;
+}
+p {
+  margin: 0;
+  max-width: 70cqw;
+}
+b {
+  color: #ff7761;
+}
+i {
+  color: #65e8ff;
+  font-style: normal;
+}
+#hud {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  padding: 1cqw 10cqw 1.5cqw 2cqw;
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.1cqw;
+  text-shadow: 0 2px 3px #000;
+  background: linear-gradient(#030818ed, transparent);
+  pointer-events: none;
+}
+#hud span {
+  text-align: center;
+}
+strong {
+  font-size: 1.45cqw;
+  letter-spacing: 0.1em;
+}

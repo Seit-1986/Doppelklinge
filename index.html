@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doppelklinge · Lokaler Koop</title>
+<link rel="stylesheet" href="style.css">
+<main>
+<canvas width="480" height="270" aria-label="Doppelklinge – Spielwelt"></canvas>
+<section id="menu">
+<div class="rule">LOKALER KOOP</div>
+<h1>Doppelklinge</h1>
+<div class="subtitle">ZWEI KRIEGER &nbsp; ◆ &nbsp; ZWÖLF REICHE</div>
+<button id="play">Spiel starten</button>
+<button id="help">Steuerung</button>
+</section>
+<nav>
+<button id="audio" aria-label="Ton umschalten" title="Ton (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path id="waves" d="M15 8q4 4 0 8M18 5q7 7 0 14"/></svg></button>
+<button id="full" aria-label="Vollbild" title="Vollbild"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
+</nav>
+<div id="hud" hidden></div>
+<section id="panel" hidden></section>
+</main>
+<script src="world.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</html>

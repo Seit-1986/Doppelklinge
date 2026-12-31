@@ -1,5 +1,5 @@
 "use strict";
-const version = "1.1";
+const version = "1.2";
 const $ = (id) => document.getElementById(id);
 let muted = false, fx, score;
 let game, mode = "menu", count = 1, last = 0, previous = "";
@@ -109,12 +109,12 @@ function settings() {
     const data = game?.snapshot() ?? read();
     const heading = game ? "Pause" : "Einstellungen";
     const levels = biomes
-        .map((l, i) => `<button id="go${i}" style="--tint:${realms[l][4]}" ${i === 4 && !data?.wins.every(Boolean) ? "disabled" : ""}>${data?.wins[i] ? "◆ " : ""}${realms[l][0]}</button>`)
+        .map((l, i) => `<button id="go${i}" style="--tint:${realms[l][4]}" ${!available(i, data?.wins) ? "disabled" : ""}>${data?.wins[i] ? "◆ " : ""}${realms[l][0]}</button>`)
         .join("");
     const row = ["Links", "Rechts", "Doppelsprung", "Schild", "Angriff", "Waffe"]
         .map((action, i) => `<span>${action}</span><button id="k0${i}">${keyName(controls[0][i])}</button><button id="k1${i}">${keyName(controls[1][i])}</button>`)
         .join("");
-    panel(game ? "pause" : "help", heading, `<div class="settings"><div class="bindings"><small>Tasten</small><b>Glut</b><i>Frost</i>${row}</div><div class="levels"><small>Biom wählen</small>${levels}</div></div><small>Schild + Angriff · Spurt</small>`, game ? "Weiter" : "Zurück", resume, '<button id="default">Standardtasten</button>' +
+    panel(game ? "pause" : "help", heading, `<div class="settings"><div class="bindings"><small>Tasten</small><b>Glut</b><i>Frost</i>${row}</div><div class="levels"><small>Biom wählen</small>${levels}</div></div><small>Schild halten: Block · kurz vor Treffer: Parade · Schild + Angriff: Spurt<br>Angriff wiederholen: Kombo · ab Nachtchor-Sieg: zweimal vorwärts für Doppelspurt</small>`, game ? "Weiter" : "Zurück", resume, '<button id="default">Standardtasten</button>' +
         (game
             ? '<button id="retry">Leuchtfeuer</button><button id="quit">Hauptmenü</button>'
             : `<button id="party">${count === 1 ? "Einzelspieler" : "Zweispieler"} ⇄</button>`));
@@ -133,9 +133,9 @@ function settings() {
         store("keys", controls);
         settings();
     };
-    for (let b = 0; b <= 4; b++)
+    for (let b = 0; b < biomes.length; b++)
         $("go" + b).onclick = () => {
-            if (b < 4 || data?.wins.every(Boolean))
+            if (available(b, data?.wins))
                 start(count, data, b);
         };
     if (game) {
@@ -170,7 +170,7 @@ function choose(size) {
     count = size;
     if (!data)
         return start(size);
-    panel("save", realms[biomes[region(data.checkpoint)]][0], `<p>${data.wins.filter(Boolean).length} / 4 ◆</p>`, "Fortsetzen", () => start(size, data), '<button id="fresh">Neues Spiel</button><button id="back">Zurück</button>');
+    panel("save", realms[biomes[region(data.checkpoint)]][0], `<p>${data.wins.filter(Boolean).length} / ${biomes.length} ◆</p>`, "Fortsetzen", () => start(size, data), '<button id="fresh">Neues Spiel</button><button id="back">Zurück</button>');
     $("fresh").onclick = () => start(size);
     $("back").onclick = resume;
 }
@@ -233,8 +233,9 @@ addEventListener("blur", () => {
         settings();
 });
 function hud(g) {
-    const badges = g.players.map((p) => `<${p.id ? "i" : "b"}><strong>${p.dead ? Math.ceil(p.dead) + " s" : "♥".repeat(p.hp) + "♡".repeat(g.health - p.hp)}</strong><br>${weapons[p.weapon]} <kbd>${keyName(controls[p.id][5])}</kbd></${p.id ? "i" : "b"}>`);
-    const l = biomes[g.area], progress = g.area === 4 ? 100 : floor(((g.focus % span) / span) * 100);
+    const badges = g.players.map((p) => `<${p.id ? "i" : "b"}><strong>${p.dead ? Math.ceil(p.dead) + " s" : "♥".repeat(p.hp) + "♡".repeat(g.health - p.hp)}</strong><div class="energy" style="--power:${Math.floor(p.stamina)}%" aria-label="Ausdauer"></div>${weapons[p.weapon]}${p.chain > 0 ? " · " + (p.combo + 1) + "/" + styles[p.weapon].damage.length : ""} <kbd>${keyName(controls[p.id][5])}</kbd></${p.id ? "i" : "b"}>`);
+    const l = biomes[g.area], progress = floor(((g.focus - realmStart(g.area)) / (g.area === 4 ? sector * 2 : span)) *
+        100);
     const html = badges[0] +
         `<span>${realms[l][g.boss ? 6 : 0]}<em style="--at:${progress}%;--tint:${realms[l][4]}"></em>${g.wins.map((v) => (v ? "◆" : "◇")).join(" ")}</span>` +
         (badges[1] ?? "");
@@ -265,7 +266,7 @@ function frame(now) {
         score?.pump(g.area, !!g.boss, muted || mode !== "play");
         hud(g);
         if (g.ended && mode === "play")
-            panel("end", "Doppel Klinge", "<p>◆ ◆ ◆ ◆ &nbsp; Der Kronenlose ist gefallen.</p>", "Hauptmenü", () => location.reload());
+            panel("end", "Doppel Klinge", "<p>Acht Reiche befreit · Das Grabeslicht ist erloschen.</p>", "Hauptmenü", () => location.reload());
     }
     render(game);
 }

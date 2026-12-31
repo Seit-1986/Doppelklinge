@@ -4,12 +4,27 @@ function hero(p, s = 1, title = false) {
         return;
     const { id, x, y } = p;
     const accent = id ? blue : red;
-    const cloth = id ? "#0c448c" : "#930e31";
-    const ink = "#060c1c";
-    const cutting = p.weapon === 0 && p.swing > 0;
+    const cloth = id ? "#0b182c" : "#230f1b";
+    const ink = "#030409";
+    const cutting = (p.weapon === 0 || p.weapon >= 5) && p.swing > 0;
+    const draw = p.windup > 0 ? 1 - p.windup / styles[p.weapon].wind : 0;
+    if (!title) {
+        for (let i = 0; i < 3; i++) {
+            const a = (i * PI * 2) / 3 + time * (p.windup > 0 ? 10 : 2.6);
+            const dx = x + 12 * cos(a), dy = y - 14 + 6 * sin(a) + 3 * cos(a);
+            glow(dx, dy, 5, accent + "98");
+            disc(dx, dy, 0.55, "#fffada");
+        }
+        if (p.dash > 0)
+            for (let j = 0; j < 7; j++) {
+                const a = x - j * p.dir * 5;
+                line(a, y - 4 - j * 3, a - p.dir * 32, y - 4 - j * 3, accent + "99", 1.1);
+                glow(a, y - 13, 15, accent + "44");
+            }
+    }
     c.save();
     c.translate(x, y);
-    c.scale((cutting ? p.facing : p.dir) * s, s);
+    c.scale((p.swing > 0 ? p.facing : p.dir) * s, s);
     if (p.inv > 0 && sin(time * 32) > 0)
         c.globalAlpha = 0.65;
     if (p.ground) {
@@ -37,7 +52,7 @@ function hero(p, s = 1, title = false) {
             : d - 2;
         const knee = 0.85 + dx * 0.63 - dy * 0.7;
         const bend = -6.1 + (rise + dy) * 0.5;
-        const leg = wash(bend - 2, dy, "#192534", "#86989e", "#23303d", "#16151b");
+        const leg = wash(bend - 2, dy, "#192534", "#303745", "#23303d", "#16151b");
         line(d, -11 + rise, knee, bend, ink, 3.6);
         line(d, -11 + rise, knee, bend, "#4b4c52", 2.5);
         line(knee, bend, dx, dy - 1, ink, 3.2);
@@ -81,11 +96,11 @@ function hero(p, s = 1, title = false) {
     const steel = c.createLinearGradient(-4, -15, 4, -16);
     for (const [i, color] of [
         "#adcad4",
-        "#364252",
-        "#111a2b",
-        "#607486",
-        "#c4d6dc",
-        "#516273",
+        "#18202c",
+        "#020307",
+        "#0b111c",
+        "#3d495b",
+        "#090c12",
         glint,
     ].entries())
         steel.addColorStop(i / 6, color);
@@ -101,56 +116,45 @@ function hero(p, s = 1, title = false) {
         line(-4, b + 1.4, 0.4, b + 1.5, ink, 0.3);
     }
     polygon(accent, -3.5, -19.3, 3, -19.4, 1, -17, -3, -18);
-    // Geschlossener Schaller, Nackenschutz und schmaler Sehschlitz.
-    c.fillStyle = ink;
-    c.beginPath();
-    c.moveTo(-3.9, -19.2);
-    c.bezierCurveTo(-2.2, -20, -4, -24.8, 0.5, -24.9);
-    c.quadraticCurveTo(3.2, -24.8, 3.5, -22.4);
-    c.lineTo(3.96, -21.2);
-    c.lineTo(2.5, -18.3);
-    c.lineTo(-1.3, -19.2);
-    c.fill();
-    c.fillStyle = steel;
-    c.beginPath();
-    c.moveTo(-3.5, -19.6);
-    c.bezierCurveTo(-1.8, -20.6, -3.5, -24.5, 0.6, -24.5);
-    c.quadraticCurveTo(2.7, -24.4, 3.2, -22.5);
-    c.lineTo(-0.4, -21.7);
-    c.lineTo(-0.2, -20);
-    c.fill();
-    line(0, -21.48, 3.48, -22.05, accent, 0.39);
-    polygon(steel, -0.5, -21.1, 3.95, -21.5, 2.55, -18.7, 0.2, -19.35);
-    line(3.9, -21.4, 2.54, -18.8, glint, 0.36);
-    for (let i = 0; i < 3; i++)
-        line(0.66 + i * 0.68, -20.68, 0.71 + i * 0.68, -19.7, ink, 0.26);
-    disc(-1, -21.8, 0.43, gold);
-    const wave = sin(wind) * 0.83;
-    c.fillStyle = wash(-27, -21, accent, cloth, ink);
-    c.beginPath();
-    c.moveTo(0.25, -24.3);
-    c.quadraticCurveTo(-1, -28, -5.3, -25.1 + wave);
-    c.quadraticCurveTo(-7, -24 + wave, -9, -24 + wave);
-    c.quadraticCurveTo(-7.3, -21 + wave, -4, -24 + wave);
-    c.quadraticCurveTo(-2, -25.5, -0.45, -24.2);
-    c.fill();
-    line(0, -25.3, 0, -24, gold, 0.58);
+    // Schwarze Kapuze über dem Lamellenvisier, fliegende Bindebänder.
+    for (const d of [0, 1]) {
+        const h = -20 + sin(wind + d) * 2 + d * 2;
+        polygon(d ? cloth : accent, -1, -18, -3, -19.7, end - 2, h, end - 8, h + 2, end - 1, h + 1);
+    }
+    polygon(ink, -6, -17, -4, -24, -1, -27, 3, -26, 5, -23, 3, -18);
+    polygon(steel, -6, -17, -4, -24, -1, -27, 3, -26, 4, -24, 0, -23, -2, -19);
+    polygon("#090c13", -5, -18, -1, -26, 3, -25, 0, -23, -2, -19);
+    line(-4, -24, -1, -27, "#c1d9e8", 0.36);
+    line(-1, -27, 3, -26, glint, 0.33);
+    polygon("#020306", -1, -21, 4.7, -23, 3, -18, 1, -17, -2, -19);
+    glow(2, -22, 4, accent + "bd");
+    line(0.2, -21.6, 4, -22.55, accent, 0.71);
+    disc(2, -22, 0.38, glint);
+    for (let j = 0; j < 3; j++) {
+        const y = -21 + j;
+        polygon(steel, -1, y, 4.4 - j * 0.4, y - 0.6, 3 - j * 0.3, y + 0.6, 0.3, y + 1.5);
+        line(0.3, y + 1.5, 3 - j * 0.3, y + 0.6, "#323b46", 0.23);
+    }
+    for (let j = 0; j < 4; j++)
+        line(-4, -19 + j * 0.7, 2, -17 - j * 0.35, j === 3 ? accent : ink, 0.64);
     // Schulterplatten und der angewinkelte Schwertarm.
     const { angle, trail } = bladePose(cutting ? p.swing : 0);
-    const grip = 5 + 2.1 * trail;
-    const gripY = -10.4 + trail * sin(angle) * 3.1;
+    const grip = 5 + 2.1 * trail - draw * 4;
+    const gripY = -10.4 - draw * 5 + trail * sin(angle) * 3.1;
     line(-2.4, -16, -2, -11, ink, 3);
     line(-2, -11, grip, gripY, ink, 2.85);
-    line(-2, -11.3, grip, gripY - 0.25, "#788591", 1.65);
+    line(-2, -11.3, grip, gripY - 0.25, "#252b38", 1.65);
     line(-2, -12, grip, gripY - 0.96, glint, 0.33);
     for (let j = 0; j < 3; j++) {
         const b = -18.4 + j * 1.18;
-        polygon(wash(b, b + 3, "#d8e6e5", "#637482", "#192633"), -5, b + 2, -3.8, b, -1.6, b, 0, b + 2.5, -3, b + 3.1);
+        polygon(wash(b, b + 3, "#d8e6e5", "#161c27", "#192633"), -5, b + 2, -3.8, b, -1.6, b, 0, b + 2.5, -3, b + 3.1);
         line(-5, b + 2, -3, b + 3.1, j === 2 ? gold : ink, 0.35);
     }
     disc(grip, gripY, 1.4, ink);
     disc(grip, gripY - 0.2, 1.1, "#81919e");
     if (p.guard) {
+        glow(8, -10, 15, p.parry > 0 ? "#fff39de4" : "#96cdff88");
+        ring(5, -11, 13, p.parry > 0 ? gold : blue, p.parry > 0 ? 1.6 : 0.5);
         polygon(gold, 4, -15, 8, -17, 11, -14, 10, -6, 7, -2, 4, -6);
         polygon(cloth, 5, -14, 8, -16, 10, -14, 9, -7, 7, -4, 5, -7);
         disc(7.5, -11, 1.7, gold);
@@ -158,6 +162,12 @@ function hero(p, s = 1, title = false) {
     else if (title || p.weapon >= 0) {
         c.save();
         c.translate(grip, gripY);
+        if (p.combo % 2 && cutting && !p.windup)
+            c.scale(1, -1);
+        if (draw > 0) {
+            glow(1, 0, 14, gold + "c0");
+            c.rotate(-draw * (p.weapon === 6 ? 2.45 : 1.26));
+        }
         if (p.weapon === 3 || p.weapon === 4) {
             const color = realms[biomes[p.weapon - 1]][4];
             const pull = clamp(p.swing / 0.19, 0, 1);
@@ -209,20 +219,35 @@ function hero(p, s = 1, title = false) {
                 c.save();
                 c.globalAlpha *= trail;
                 c.beginPath();
-                c.arc(0, 0, 28, -1.85, 0);
+                c.arc(0, 0, p.weapon === 6 ? 37 : p.weapon === 5 ? 18 : 28, -1.85, 0);
                 c.lineTo(11, 0);
                 c.quadraticCurveTo(20, -10, -7.7, -27);
                 c.fillStyle = accent + "88";
                 c.fill();
                 c.beginPath();
-                c.arc(0, 0, 27, -1.42, 0);
+                c.arc(0, 0, p.weapon === 6 ? 36 : p.weapon === 5 ? 17 : 27, -1.42, 0);
                 c.strokeStyle = "#fffee3";
                 c.lineWidth = 1.2;
                 c.stroke();
                 glow(23, 0, 12, accent + "b0");
                 c.restore();
             }
-            const length = title ? 19 : 20 + trail * 6;
+            const length = title
+                ? 19
+                : p.weapon === 5
+                    ? 13
+                    : p.weapon === 6
+                        ? 34
+                        : 20 + trail * 6;
+            if (p.weapon === 6) {
+                polygon(steel, 3, -3, 26, -4, 36, 0, 28, 5, 3, 3);
+                line(3, 3, 28, 5, glint, 0.7);
+                line(28, 5, 36, 0, gold, 0.5);
+            }
+            else if (p.weapon === 5) {
+                polygon(steel, -2, 0, -10, 5, -14, 5, -10, 2);
+                line(-2, 0, -14, 5, glint, 0.6);
+            }
             line(-3.7, 0, 3, 0, "#553429", 1.38);
             disc(-3.8, 0, 1.08, gold);
             disc(-3.8, 0, 0.63, "#553429");

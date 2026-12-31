@@ -17,63 +17,68 @@ function sky(l, title = false, offset = 0) {
         c.drawImage(backdrop.canvas, -29 + 28 * cos(offset / 600), -9, 538, 302);
         const [, night, air, stone, light] = realms[l];
         // Mehrere unabhängig wandernde Kulissen: Hallen, Hängegärten und Fernlichter.
-        for (const z of [0.19, 0.43]) {
-            const spacing = z < 0.3 ? 87 : 163;
-            const base = floor((offset * z) / spacing);
-            for (let j = base - 1; j <= base + 1 + 480 / spacing; j++) {
-                const x = j * spacing - offset * z, y = 70 + cos(j * 17.53) * 40;
-                c.save();
-                c.translate(x, y);
-                c.globalAlpha = z < 0.3 ? 0.36 : 0.66;
-                const ink = z < 0.3 ? stone : night;
-                if (l === 8) {
-                    polygon(ink, -45, 225, -32, 116, -7, 4, 0, -13, 15, 34, 41, 230);
-                    polygon(air + "76", -32, 116, -7, 4, 0, -13, -4, 45);
-                    line(6, 27, 19, 116, light, 0.7);
-                    glow(0, 0, 24, air + "b2");
-                }
-                else if (l === 3) {
-                    c.rotate(0.35 * sin(j));
-                    polygon(ink, -15, 0, 0, -24, 14, 0, 0, 65);
-                    polygon(air, 0, -24, 14, 0, 0, 19);
-                    ring(0, 0, 20, light, 0.65);
-                    ring(0, 0, 23, light, 0.23);
-                }
-                else {
-                    c.fillStyle = ink;
-                    c.beginPath();
-                    c.moveTo(-14, 230);
-                    c.bezierCurveTo(8, 52, -7, 4, -spacing / 2, 0);
-                    c.lineTo(-spacing / 2, -8);
-                    c.lineTo(spacing / 2, -8);
-                    c.lineTo(spacing / 2, 0);
-                    c.bezierCurveTo(5, 4, 1, 66, 14, 230);
-                    c.fill();
-                    if (l === 0) {
-                        for (let i = 0; i < 13; i++) {
-                            const a = i * 6 - 39 + sin(j) * 14, b = 10 + sin(i * 24 + j) * 13;
-                            disc(a, -b, 8 + 5 * cos(i), ink);
-                            line(a, -b, a - 3, 32 - b, stone, 0.7);
-                            if (i % 3 === 0) {
-                                glow(a - 3, 32 - b, 7, light + "c4");
-                                disc(a - 3, 32 - b, 0.86, light);
-                            }
-                        }
+        if (l === 0 || l === 1)
+            cascade(440 - ((offset * 0.125) % 400), 81, 27, time);
+        if (l >= 11)
+            ruins(l, offset);
+        else
+            for (const z of [0.19, 0.43]) {
+                const spacing = z < 0.3 ? 87 : 163;
+                const base = floor((offset * z) / spacing);
+                for (let j = base - 1; j <= base + 1 + 480 / spacing; j++) {
+                    const x = j * spacing - offset * z, y = 70 + cos(j * 17.53) * 40;
+                    c.save();
+                    c.translate(x, y);
+                    c.globalAlpha = z < 0.3 ? 0.36 : 0.66;
+                    const ink = z < 0.3 ? stone : night;
+                    if (l === 8) {
+                        polygon(ink, -45, 225, -32, 116, -7, 4, 0, -13, 15, 34, 41, 230);
+                        polygon(air + "76", -32, 116, -7, 4, 0, -13, -4, 45);
+                        line(6, 27, 19, 116, light, 0.7);
+                        glow(0, 0, 24, air + "b2");
+                    }
+                    else if (l === 3) {
+                        c.rotate(0.35 * sin(j));
+                        polygon(ink, -15, 0, 0, -24, 14, 0, 0, 65);
+                        polygon(air, 0, -24, 14, 0, 0, 19);
+                        ring(0, 0, 20, light, 0.65);
+                        ring(0, 0, 23, light, 0.23);
                     }
                     else {
-                        for (let i = -1; i <= 1; i++) {
-                            const h = 21 + 14 * cos(i + 3 * j);
-                            polygon(ink, i * 16 - 7, -7, i * 16, -h - 24, i * 16 + 7, -7);
-                            line(i * 16, -16, i * 16, -23, gold, 1.3);
+                        c.fillStyle = ink;
+                        c.beginPath();
+                        c.moveTo(-14, 230);
+                        c.bezierCurveTo(8, 52, -7, 4, -spacing / 2, 0);
+                        c.lineTo(-spacing / 2, -8);
+                        c.lineTo(spacing / 2, -8);
+                        c.lineTo(spacing / 2, 0);
+                        c.bezierCurveTo(5, 4, 1, 66, 14, 230);
+                        c.fill();
+                        if (l === 0) {
+                            for (let i = 0; i < 13; i++) {
+                                const a = i * 6 - 39 + sin(j) * 14, b = 10 + sin(i * 24 + j) * 13;
+                                disc(a, -b, 8 + 5 * cos(i), ink);
+                                line(a, -b, a - 3, 32 - b, stone, 0.7);
+                                if (i % 3 === 0) {
+                                    glow(a - 3, 32 - b, 7, light + "c4");
+                                    disc(a - 3, 32 - b, 0.86, light);
+                                }
+                            }
                         }
+                        else {
+                            for (let i = -1; i <= 1; i++) {
+                                const h = 21 + 14 * cos(i + 3 * j);
+                                polygon(ink, i * 16 - 7, -7, i * 16, -h - 24, i * 16 + 7, -7);
+                                line(i * 16, -16, i * 16, -23, gold, 1.3);
+                            }
+                        }
+                        glow(0, 19, 20, light + "8a");
+                        ring(0, 19, 3, light);
+                        disc(0, 19, 1, light);
                     }
-                    glow(0, 19, 20, light + "8a");
-                    ring(0, 19, 3, light);
-                    disc(0, 19, 1, light);
+                    c.restore();
                 }
-                c.restore();
             }
-        }
         box(0, 110, 480, 160, wash(110, 270, air + "00", air + "54", night));
     }
     flock(l, time);
@@ -104,6 +109,8 @@ function titleScene() {
     box(0, 198, 480, 72, wash(198, 270, "#02041600", "#040717ad", "#030711f4"));
 }
 function monster(e, g) {
+    if (e.profile)
+        return warrior(e);
     const big = e.kind === 3, l = biomes[e.b], rim = realms[l][4];
     if (e.hidden) {
         glow(e.x, e.y - 2, 10, rim + "72");
@@ -172,39 +179,67 @@ function drawSeal(s, g) {
     doorway(s.x + 438, 204, !s.open, time);
     if (s.open)
         return;
+    if (s.b === 5) {
+        const water = 183 - 18 * (sin(g.elapsed * 2) - 0.1);
+        box(s.x, water, 420, 205 - water, wash(water, 205, "#afffffa4", "#38c5cc71", "#143547cd"));
+        for (let i = 0; i < 32; i++)
+            line(s.x + i * 13, water, s.x + i * 13 + 9, water + sin(i + time * 3), hue, 0.7);
+    }
+    if (s.b === 6) {
+        const x = runeX(s, 0) + 86 * (1.5 + 1.6 * sin(g.elapsed * 1.63));
+        line(s.x + 217, 0, x, 137, "#c58459", 2);
+        disc(x, 137, 19, charcoal);
+        ring(x, 137, 16, gold, 1.3);
+        for (let i = 0; i < 12; i++) {
+            const a = (i * PI) / 6 + g.elapsed * 3;
+            line(x + 15 * cos(a), 137 + 15 * sin(a), x + 21 * cos(a), 137 + 21 * sin(a), gold, 1.8);
+        }
+    }
     const playing = floor(g.elapsed / 0.82) % (s.order.length + 3);
     for (let i = 0; i < s.cells.length; i++) {
-        const x = runeX(s, i), y = 183;
-        const active = s.b === 0
-            ? s.order[playing] === i
-            : s.b === 2
-                ? !s.cells[i]
-                : s.cells[i] || s.first === i || s.second === i;
-        const icon = s.b === 0
-            ? signs[i]
-            : s.b === 1
-                ? s.cells[i]
-                    ? "✦"
-                    : "○"
+        const x = runeX(s, i), y = runeY(s, i) - 21;
+        const active = s.b >= 5
+            ? s.charge > 0 || s.order[s.step] === i
+            : s.b === 0
+                ? s.order[playing] === i
                 : s.b === 2
-                    ? ["↑", "→", "↓", "←"][s.cells[i]]
-                    : active
-                        ? signs[s.order[i]]
-                        : "?";
+                    ? !s.cells[i]
+                    : s.cells[i] || s.first === i || s.second === i;
+        const icon = s.b >= 5
+            ? signs[i]
+            : s.b === 0
+                ? signs[i]
+                : s.b === 1
+                    ? s.cells[i]
+                        ? "✦"
+                        : "○"
+                    : s.b === 2
+                        ? ["↑", "→", "↓", "←"][s.cells[i]]
+                        : active
+                            ? signs[s.order[i]]
+                            : "?";
         if (i)
-            line(runeX(s, i - 1), y, x, y, hue + "88", 0.7);
+            line(runeX(s, i - 1), runeY(s, i - 1) - 21, x, y, hue + "88", 0.7);
         glow(x, y, 28, hue + (active ? "cc" : "44"));
-        polygon(charcoal, x - 12, y, x, y - 21, x + 12, y, x + 8, 204, x - 8, 204);
+        polygon(charcoal, x - 12, y, x, y - 21, x + 12, y, x + 8, y + 21, x - 8, y + 21);
         ring(x, y, 10, active ? hue : "#68728e", 1.2);
         c.font = "bold 11px system-ui";
         c.fillStyle = active ? hue : "#ddddee";
         c.textAlign = "center";
         c.fillText(icon, x, y + 4);
-        const player = g.players.find((p) => !p.dead && abs(p.x - x) <= 26);
+        if (!s.charge && obstruction(s, i, g.elapsed)) {
+            if (s.b === 7) {
+                disc(x, y, 16, "#020615de");
+                glow(x, y, 25, "#4c247a85");
+            }
+            ring(x, y, 12, red, 1.25);
+            line(x - 8, y + 8, x + 8, y - 8, red, 1.7);
+        }
+        const player = g.players.find((p) => !p.dead && abs(p.x - x) <= 26 && abs(p.y - y - 21) < 12);
         if (player) {
-            const ready = player.weapon === s.b + 1;
+            const ready = player.weapon === sealWeapon(s);
             const key = keyName(controls[player.id][ready ? 4 : 5]);
-            label(icon + "   " + key + (ready ? "" : "  ⇄"), x, 144, hue);
+            label(icon + "   " + key + (ready ? "" : "  ⇄"), x, y - 38, hue);
         }
     }
 }
@@ -244,7 +279,18 @@ function terrain(g, left, right) {
     for (const s of g.seals)
         if (s.x < right && s.x + sector > left)
             drawSeal(s, g);
-    for (let b = 0; b <= 4; b++) {
+    for (const gate of g.barriers)
+        if (gate.x > left && gate.x < right) {
+            const living = gate.guards.filter((e) => e.life > 0);
+            if (living.length) {
+                const x = gate.x;
+                box(x - 3, 0, 6, 224, wash(0, 218, "#ff432000", "#ff603875", "#ff9165cf"));
+                for (let j = 0; j < 20; j++)
+                    disc(x + 2 * sin(time * 4 + j), (time * 41 + j * 11) % 220, 0.88, gold);
+                label("← ⚔ " + living.length, x, 128, red);
+            }
+        }
+    for (let b = 0; b < biomes.length; b++) {
         if (b < 4 &&
             shrine(b) > left &&
             shrine(b) < right &&
@@ -261,9 +307,9 @@ function terrain(g, left, right) {
                 label(realms[biomes[b]][6], x - 10, 141);
         }
     }
-    if (!g.wins.every(Boolean) && right >= 4 * span) {
+    if (!available(4, g.wins) && right >= 4 * span) {
         doorway(4 * span - 18, 204, true, time);
-        label("◆ " + g.wins.filter(Boolean).length + " / 4", 4 * span - 30, 138);
+        label("◆ " + g.wins.slice(0, 4).filter(Boolean).length + " / 4", 4 * span - 30, 138);
     }
 }
 function lighting(g) {
@@ -292,6 +338,10 @@ function hint(g) {
         return g.notice;
     for (const s of g.seals)
         if (!s.open && g.players.some((p) => p.x > s.x - 55 && p.x < s.x + 460)) {
+            if (s.b >= 5)
+                return s.charge > 0
+                    ? `Am Boden durchs Tor · 2× vorwärts · ${s.charge.toFixed(1)} s`
+                    : `${weapons[sealWeapon(s)]} · ${s.order.map((v, i) => (i < s.step ? "✓" : signs[v])).join("  ")} · gleiche Höhe · Rot gesperrt`;
             const pulse = floor(g.elapsed / 0.82) % (s.order.length + 3);
             const order = s.order
                 .map((v, i) => (i === pulse ? signs[v] : "·"))
@@ -304,6 +354,18 @@ function hint(g) {
             ][s.b];
             return "⚔ " + weapons[s.b + 1] + "   /   " + clue;
         }
+    const foe = g.foes
+        .filter((e) => e.profile && e.life > 0 && abs(e.x - g.focus) < 146)
+        .sort((a, b) => abs(a.x - g.focus) - abs(b.x - g.focus))[0];
+    if (foe) {
+        const [name, , , , weak, resist] = foe.profile;
+        return (name +
+            (foe.shielding ? " · Schild: spät parieren" : "") +
+            " · Schwäche: " +
+            weapons[weak] +
+            " · Resistenz: " +
+            weapons[resist]);
+    }
     if (g.players.some((p) => p.x >= arenaX(g.area) - 88) && !g.wins[g.area])
         return g.players.length > 1 ? "Gemeinsam zum Tor" : "Zum Tor";
     if (g.elapsed < 10)
@@ -317,6 +379,7 @@ function hint(g) {
 function render(g) {
     if (!g) {
         titleScene();
+        bloom();
         return;
     }
     const l = biomes[g.area], left = g.camera - 240 / g.zoom - 50, right = g.camera + 240 / g.zoom + 50;
@@ -326,12 +389,52 @@ function render(g) {
     c.scale(g.zoom, g.zoom);
     c.translate(-g.camera, -150);
     terrain(g, left, right);
+    for (const p of g.players)
+        if (!p.dead)
+            groundLight(p.x, p.y, 13, p.id ? blue : red);
+    for (const e of g.targets())
+        if (e.life > 0 && e.x > left && e.x < right)
+            groundLight(e.x, e.y, e.kind === 3 ? 36 : 12, realms[biomes[e.b]][4]);
+    for (const stain of g.stains)
+        if (stain.x > left && stain.x < right) {
+            c.save();
+            c.translate(stain.x, stain.y);
+            c.scale(1, 0.34);
+            c.globalAlpha = Math.min(1, stain.t * 1.6);
+            const radius = stain.pool ? 11 : 2.9;
+            disc(0, 0, radius, "#800617");
+            line(-radius * 0.7, -2, radius * 0.35, -2, "#ff413a", 1.3);
+            if (stain.pool)
+                for (let i = 0; i < 9; i++)
+                    disc(11 * cos(i * 4), 8 * sin(i * 3), (i % 3) + 1, "#b20b22");
+            c.restore();
+        }
+    for (const limb of g.limbs) {
+        c.save();
+        c.translate(limb.x, limb.y);
+        c.rotate(limb.t * 8);
+        c.scale(limb.dir, 1);
+        line(-5, 1, 0, 0, "#ab1932", 3.3);
+        gauntlet(limb.arm, gold);
+        c.restore();
+    }
     for (const e of g.targets())
         if (e.life > 0 && e.x > left && e.x < right)
             monster(e, g);
     for (const p of g.players)
         if (!p.dead) {
-            hero(p);
+            hero(p, 1.14);
+            if (p.stain > 0)
+                line(p.x - 4, p.y - 1, p.x + 4, p.y - 1, "#bb1024", 1.8);
+            if (p.windup > 0) {
+                box(p.x - 11, p.y - 40, 22, 2, charcoal);
+                box(p.x - 11, p.y - 40, 22 * (1 - p.windup / styles[p.weapon].wind), 2, gold);
+            }
+            if (p.ground && abs(p.vx) > 30)
+                for (let j = 0; j < 8; j++) {
+                    const u = (time * 2 + j * 0.125) % 1;
+                    disc(p.x - p.dir * u * 18, p.y - 5 * u * sin(j * 14), 1 - u, "#e7d4be97");
+                }
             const x = p.x, y = p.y - 33;
             polygon(p.id ? blue : red, x - 3, y, x, y - 3, x + 3, y, x, y + 3);
         }
@@ -347,11 +450,20 @@ function render(g) {
     for (const f of g.particles) {
         const size = f.size * Math.min(1, f.t * 6);
         line(f.x, f.y, f.x - f.vx * 0.032, f.y - f.vy * 0.032, f.col, size * 0.6);
-        glow(f.x, f.y, size * 2.3, f.col + "83");
+        if (f.size >= 3)
+            polygon(f.col, f.x, f.y - size, f.x + size, f.y, f.x - f.vx * 0.085, f.y - f.vy * 0.08);
+        if (f.col !== "#b30823")
+            glow(f.x, f.y, size * 2.3, f.col + "83");
     }
     c.restore();
+    foreground(l, g.camera);
     lighting(g);
+    bloom();
     if (g.boss) {
+        if (g.boss.profile)
+            label(g.ttl > 0
+                ? g.notice
+                : `Phase ${g.boss.stage} · Schwäche: ${weapons[g.boss.profile[4]]}`, 240, 237);
         box(105, 245, 270, 4, "#301729");
         box(105, 245, (270 * g.boss.life) / g.boss.max, 4, red);
     }

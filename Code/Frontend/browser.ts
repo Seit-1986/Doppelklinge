@@ -1,4 +1,4 @@
-const version = "1.1";
+const version = "1.2";
 declare const Phaser: {
   Core: {
     TimeStep: new (
@@ -140,7 +140,7 @@ function settings() {
   const levels = biomes
     .map(
       (l, i) =>
-        `<button id="go${i}" style="--tint:${realms[l][4]}" ${i === 4 && !data?.wins.every(Boolean) ? "disabled" : ""}>${data?.wins[i] ? "◆ " : ""}${realms[l][0]}</button>`,
+        `<button id="go${i}" style="--tint:${realms[l][4]}" ${!available(i, data?.wins) ? "disabled" : ""}>${data?.wins[i] ? "◆ " : ""}${realms[l][0]}</button>`,
     )
     .join("");
   const row = ["Links", "Rechts", "Doppelsprung", "Schild", "Angriff", "Waffe"]
@@ -152,7 +152,7 @@ function settings() {
   panel(
     game ? "pause" : "help",
     heading,
-    `<div class="settings"><div class="bindings"><small>Tasten</small><b>Glut</b><i>Frost</i>${row}</div><div class="levels"><small>Biom wählen</small>${levels}</div></div><small>Schild + Angriff · Spurt</small>`,
+    `<div class="settings"><div class="bindings"><small>Tasten</small><b>Glut</b><i>Frost</i>${row}</div><div class="levels"><small>Biom wählen</small>${levels}</div></div><small>Schild halten: Block · kurz vor Treffer: Parade · Schild + Angriff: Spurt<br>Angriff wiederholen: Kombo · ab Nachtchor-Sieg: zweimal vorwärts für Doppelspurt</small>`,
     game ? "Weiter" : "Zurück",
     resume,
     '<button id="default">Standardtasten</button>' +
@@ -177,9 +177,9 @@ function settings() {
     store("keys", controls);
     settings();
   };
-  for (let b = 0; b <= 4; b++)
+  for (let b = 0; b < biomes.length; b++)
     $("go" + b).onclick = () => {
-      if (b < 4 || data?.wins.every(Boolean)) start(count, data, b);
+      if (available(b, data?.wins)) start(count, data, b);
     };
   if (game) {
     $("retry").onclick = () => {
@@ -214,7 +214,7 @@ function choose(size: number) {
   panel(
     "save",
     realms[biomes[region(data.checkpoint)]][0],
-    `<p>${data.wins.filter(Boolean).length} / 4 ◆</p>`,
+    `<p>${data.wins.filter(Boolean).length} / ${biomes.length} ◆</p>`,
     "Fortsetzen",
     () => start(size, data),
     '<button id="fresh">Neues Spiel</button><button id="back">Zurück</button>',
@@ -278,10 +278,13 @@ addEventListener("blur", () => {
 function hud(g: Adventure) {
   const badges = g.players.map(
     (p) =>
-      `<${p.id ? "i" : "b"}><strong>${p.dead ? Math.ceil(p.dead) + " s" : "♥".repeat(p.hp) + "♡".repeat(g.health - p.hp)}</strong><br>${weapons[p.weapon]} <kbd>${keyName(controls[p.id][5])}</kbd></${p.id ? "i" : "b"}>`,
+      `<${p.id ? "i" : "b"}><strong>${p.dead ? Math.ceil(p.dead) + " s" : "♥".repeat(p.hp) + "♡".repeat(g.health - p.hp)}</strong><div class="energy" style="--power:${Math.floor(p.stamina)}%" aria-label="Ausdauer"></div>${weapons[p.weapon]}${p.chain > 0 ? " · " + (p.combo + 1) + "/" + styles[p.weapon].damage.length : ""} <kbd>${keyName(controls[p.id][5])}</kbd></${p.id ? "i" : "b"}>`,
   );
   const l = biomes[g.area],
-    progress = g.area === 4 ? 100 : floor(((g.focus % span) / span) * 100);
+    progress = floor(
+      ((g.focus - realmStart(g.area)) / (g.area === 4 ? sector * 2 : span)) *
+        100,
+    );
   const html =
     badges[0] +
     `<span>${realms[l][g.boss ? 6 : 0]}<em style="--at:${progress}%;--tint:${realms[l][4]}"></em>${g.wins.map((v) => (v ? "◆" : "◇")).join(" ")}</span>` +
@@ -315,7 +318,7 @@ function frame(now: number) {
       panel(
         "end",
         "Doppel Klinge",
-        "<p>◆ ◆ ◆ ◆ &nbsp; Der Kronenlose ist gefallen.</p>",
+        "<p>Acht Reiche befreit · Das Grabeslicht ist erloschen.</p>",
         "Hauptmenü",
         () => location.reload(),
       );

@@ -229,13 +229,14 @@ p {
   background-color: #a6ceff0c;
 }
 .levels {
-  width: 20cqw;
-  grid-template-rows: 1.8cqw repeat(5, 1fr);
+  width: 24cqw;
+  grid-template-rows: 1.8cqw repeat(8, 1fr);
 }
 .settings small {
   margin-bottom: 0.55cqw;
 }
 .levels button {
+  padding: 0.36cqw 1cqw;
   height: 100%;
   border-left: 0.21cqw solid var(--tint);
   background: linear-gradient(
@@ -331,4 +332,20 @@ kbd {
     0 0 0 0.16cqw #18263c,
     0 0 0 0.24cqw #cda86a,
     0 0.4cqw 2cqw #03070f;
+}
+.energy {
+  height: 0.39cqw;
+  width: 12cqw;
+  margin: 0.25cqw 0 0.45cqw;
+  background: linear-gradient(
+    90deg,
+    #96edbe var(--power),
+    #243546 var(--power)
+  );
+  box-shadow: 0 0 0.4cqw #64eebb69;
+}
+#panel > small {
+  text-align: center;
+  letter-spacing: 0.09em;
+  line-height: 1.75;
 }

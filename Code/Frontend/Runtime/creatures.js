@@ -205,3 +205,150 @@ function creature(e, l, big, direction) {
     }
     c.restore();
 }
+// Dieselbe Hand mit ausgerüsteter Waffe wird nach einem Treffer separat animiert.
+function gauntlet(arm, rim) {
+    const steel = wash(-4, 4, "#fff6d8", "#62748a", "#151824", rim);
+    if (arm === "Speer") {
+        line(-8, 0, 20, 0, "#80533b", 1.65);
+        line(-8, -0.6, 20, -0.6, gold, 0.3);
+        polygon(steel, 14, 0, 18, -2, 26, 0, 18, 2);
+        line(16, 0, 26, 0, "#ffffff", 0.4);
+    }
+    else if (arm === "Axt") {
+        line(-3, 3, 11, -11, "#84623b", 2);
+        polygon(steel, 6, -13, 15, -9, 17, -4, 12, 1, 11, -5, 4, -9);
+        line(12, 1, 17, -4, rim, 1);
+    }
+    else if (arm === "Stab") {
+        line(-2, 10, 3, -12, gold, 1.3);
+        ring(4, -14, 3.8, gold, 0.66);
+        glow(4, -14, 10, rim + "bd");
+        disc(4, -14, 2, rim);
+    }
+    else if (arm === "Bogen") {
+        c.beginPath();
+        c.moveTo(-2, -11);
+        c.quadraticCurveTo(9, 0, -2, 11);
+        c.strokeStyle = gold;
+        c.lineWidth = 1.5;
+        c.stroke();
+        for (const d of [-1, 1])
+            line(-2, d * 11, -5, 0, "#fff3d4", 0.35);
+        line(-6, 0, 10, 0, rim, 0.8);
+    }
+    else {
+        polygon(steel, -2, 1, 13, -5, 18, -11, 15, -3, 1, 2);
+        line(2, 2, 15, -3, rim, 0.55);
+    }
+    disc(0, 0, 2.4, charcoal);
+    disc(0.5, -0.35, 1.8, steel);
+    for (let i = 0; i < 3; i++)
+        line(-0.5 + i, -1, -0.5 + i, 0.6, charcoal, 0.28);
+}
+function warrior(e) {
+    const [, role, arm] = e.profile;
+    const boss = e.kind === 3, size = boss ? 2.36 : 1;
+    const [, ink, , stone, hue] = realms[biomes[e.b]];
+    const rim = e.flash > 0 ? "#ffffff" : e.stagger > 0 ? gold : hue;
+    const t = time * 4 + e.phase, height = role === "Wache" ? 29 : role === "Sprung" ? 21 : 26;
+    const metal = wash(-height, 0, rim, stone, "#0a0a13", "#485167", charcoal);
+    c.save();
+    c.translate(e.x, e.y);
+    c.scale(e.facing * size, size);
+    if (boss) {
+        glow(0, -17, 48, rim + "8c");
+        for (let i = 0; i < e.stage; i++) {
+            ring(0, -18, 18 + i * 4, rim, 0.26);
+            for (let j = 0; j < 7; j++) {
+                const a = t * 0.3 * (i % 2 ? -1 : 1) + (j * PI * 2) / 7, r = 18 + i * 4;
+                disc(cos(a) * r, -18 + sin(a) * r, 1, rim);
+                line(cos(a) * r, -18 + sin(a) * r, cos(a) * (r + 4), -18 + sin(a) * (r + 4), gold, 0.36);
+            }
+        }
+        if (e.b === 5)
+            for (let j = 0; j < 8; j++) {
+                c.beginPath();
+                c.moveTo(-3, -16);
+                c.bezierCurveTo(-31, -41, -13 + j * 3, 6, -27 - j, 3 + 6 * sin(j + t));
+                c.strokeStyle = j % 2 ? stone : rim;
+                c.lineWidth = j % 2 ? 2 : 0.55;
+                c.stroke();
+            }
+        if (e.b === 6)
+            for (let j = 0; j < 6; j++)
+                polygon(metal, -4, -14, -12 - j * 2, -36 + 3 * j, -9, -9);
+        if (e.b === 7)
+            for (let d of [-1, 1])
+                for (let i = 0; i < 6; i++) {
+                    const x = d * (11 + 3 * i), y = -12 - 12 * sin(i + t);
+                    disc(x, y, 3, "#ccc6b8");
+                    for (const k of [-1, 1])
+                        disc(x + k, y, 0.8, ink);
+                }
+    }
+    if (role === "Flug")
+        wings(6, t, rim, stone);
+    if (role === "Distanz")
+        polygon(metal, -4, -21, -14, -4 + sin(t) * 2, -8, -6, -5, 0, 4, -13);
+    for (const d of [-1, 1]) {
+        const knee = d * 4 + 2 * sin(t);
+        line(d, -10, knee, -5, ink, 4);
+        line(knee, -5, 4 * d, 0, "#070813", 3.3);
+        line(knee, -5, 4 * d, 0, "#697078", 0.55);
+        if (role === "Sprung")
+            polygon(metal, knee, -3, d * 10, -13, d * 7, -5, d * 5, 0);
+    }
+    if (e.stagger > 0 || e.severed)
+        c.rotate(e.lunge > 0 ? 0.48 : 0.22);
+    const w = role === "Wache" ? 8 : role === "Jagd" ? 6 : 4.7;
+    polygon(metal, -w, -height + 7, 1, -height + 3, w, -height + 9, 4, -9, 7, -4, -6, -5, -4, -10);
+    for (let i = 0; i < 4; i++) {
+        const y = -15 + i * 2.35;
+        polygon(i % 2 ? ink : stone, -5, y, 1, y + 1.6, 5, y - 1, 4, y + 1, 1, y + 3, -5, y + 2);
+        line(-5, y, 1, y + 1.6, rim + "96", 0.46);
+    }
+    c.translate(0, -height + 4);
+    if (e.b === 5)
+        for (let j = 0; j < 5; j++)
+            polygon(metal, -3, -2, -10 + j, -10 + j * 3, -4, 4);
+    if (e.b === 6)
+        polygon("#952127", 1, -2, 0, -9, -13, -5 + sin(t), -5, -4);
+    if (e.b === 7)
+        polygon(ink, -8, 8, -4, -6, 1, -8, 6, -4, 4, 8);
+    const crown = boss ? 5 : (e.type % 4) + 1;
+    for (let j = 0; j < crown; j++)
+        polygon(metal, j * 2 - 5, 0, j * 2 - 6, -6 - 3 * cos(j), j * 2 - 2, 0);
+    polygon(e.b === 7 ? "#d8cbb8" : metal, -5, 0, -2, -4, 4, -3, 6, 1, 2, 6, -4, 4);
+    line(-1, 0, 5, 1, charcoal, 2);
+    line(1, 0, 5, 1, rim, 0.8);
+    glow(3, 0, 6, rim + "8c");
+    c.translate(0, height - 4);
+    if (e.severed)
+        disc(4, -14, 1.9, "#b5152e");
+    else {
+        const dx = e.lunge > 0 ? 12 : e.cool < 0.4 ? 4 : 8;
+        line(3, -15, dx, -12, metal, 3.5);
+        c.save();
+        c.translate(dx, -12);
+        c.rotate(e.lunge > 0 ? 0.27 : e.cool < 0.4 ? -0.85 : -0.14);
+        gauntlet(arm, rim);
+        c.restore();
+    }
+    if (e.shielding) {
+        const edge = e.deflect > 0 ? "#ffffff" : gold;
+        polygon(edge, 4, -19, 10, -22, 16, -18, 15, -8, 10, -3, 4, -8);
+        polygon(metal, 5, -18, 10, -21, 15, -18, 14, -9, 10, -4, 5, -9);
+        ring(10, -13, 3, edge);
+        disc(10, -13, 1.5, edge);
+        if (e.deflect > 0)
+            glow(13, -13, 19, "#fff2bfe5");
+    }
+    c.restore();
+    const y = e.y - size * (height + 12);
+    if (!boss) {
+        box(e.x - 12, y, 24, 1.6, charcoal);
+        box(e.x - 12, y, (24 * e.life) / e.max, 1.6, rim);
+    }
+    if (e.stagger > 0 || e.deflect > 0 || e.cool < 0.4)
+        label(e.stagger > 0 ? "✦" : e.deflect > 0 ? "Block" : "!", e.x, y - 6, e.cool < 0.4 ? red : gold);
+}

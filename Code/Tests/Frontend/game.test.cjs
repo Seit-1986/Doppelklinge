@@ -275,7 +275,7 @@ test("Stahlspitzen, Schwertfund und Blitzwarnung bleiben erkennbar", () => {
   assert.ok(marks.length >= 64);
 });
 
-test("Acht Siegel und fünf Bosskämpfe mit echten Angriffen allein und zu zweit", () => {
+test("Vierzehn Siegel und acht Bosskämpfe mit echten Angriffen allein und zu zweit", () => {
   const { run } = browser();
   run(
     "(" +
@@ -290,7 +290,7 @@ test("Phaser, Menü, Favicon, QR, Version, Tasten, freie Reise und Pause", () =>
   const { run, callbacks, nodes, marks } = browser();
   callbacks.frame(95);
   assert.ok(marks.length > 20);
-  assert.equal(nodes.get("version").textContent, "Version 1.1");
+  assert.equal(nodes.get("version").textContent, "Version 1.2");
   assert.ok(read("index.html").includes('rel="icon"'));
   assert.ok(read("../../Assets/Doppelklinge/klingen.svg").includes("<svg"));
   const down = (code) => callbacks.keydown({ code, preventDefault() {} });
@@ -320,7 +320,7 @@ test("Alte dk1-Spielstände bleiben lesbar, Fortschritt überlebt Moduswechsel",
   browser()
     .run(`localStorage.setItem('dk1',JSON.stringify({level:6,n:8,weapons:[1,2],elapsed:95}));
  $('play').click();$('resume').click();assert.equal(game.area,2);assert.equal(game.players[1].weapon,2);
- assert.equal(game.elapsed,95);assert.deepEqual(game.wins,[true,true,false,false]);
+ assert.equal(game.elapsed,95);assert.deepEqual(game.wins,[true,true,false,false,false,false,false,false]);
  assert.equal(new Adventure(1,read()).players[0].weapon,1);assert.ok(localStorage.getItem('dk1'));`);
 });
 test("Hintergrundmusik läuft über Taktgrenzen, Stummschaltung, Audio-Fallback", () => {
@@ -354,9 +354,9 @@ test("Kamera gleitet und hält beide Ritter trotz Abstand, Einzel- und Doppeltod
 });
 test("Trefferfenster, Angriffspuffer, Halten, Schild und Spurt", () => {
   logic()(`const e=new Enemy(0,a.x+20,a.y,0);e.life=15;g.foes=[e];
- pressed.add('ShiftLeft');tick();assert.equal(e.life,12);assert.ok(e.flash>0);
- keys.add('KeyA');tick();assert.equal(a.dir,-1);assert.equal(a.facing,1);keys.clear();tick(24);
- pressed.add('ShiftLeft');tick();assert.ok(a.queued>0);tick(14);assert.equal(g.sounds.filter(x=>x==='blade').length,2);
+ pressed.add('ShiftLeft');tick();assert.equal(e.life,15);assert.ok(a.windup>0);tick(13);assert.equal(e.life,12);assert.ok(e.flash>0);
+ keys.add('KeyA');tick();assert.equal(a.dir,-1);assert.equal(a.facing,1);keys.clear();tick(13);
+ pressed.add('ShiftLeft');tick();assert.ok(a.queued>0);tick(25);assert.equal(g.sounds.filter(x=>x==='blade').length,2);
  keys.add('ShiftLeft');tick(85);assert.equal(g.sounds.filter(x=>x==='blade').length,4);
  keys.clear();g.foes=[];tick(90);keys.add('KeyS');tick();g.hurt(a);assert.ok(g.sounds.includes('block'));
  pressed.add('ShiftLeft');tick();assert.ok(a.dash>0);`);
@@ -410,10 +410,10 @@ test("Alle Kulissen, Regen, Waffen, Gegner, Panorama-Ersatz und Lichtanimation",
 test("Physik: kompletter Hin- und Rückweg über offene Wege nur mit Lauftasten und Sprüngen", () => {
   logic()(`g.seals.forEach(s=>s.open=true);g.wins.fill(true);
  // Isolierter Routentest: Die Kämpfe werden in scenarios.js separat durchgespielt.
- g.foes=[];g.traps=[];
+ g.foes=[];g.traps=[];g.barriers=[];
  const steps=paths.flatMap((fs,i)=>fs.filter(f=>!f.ledge).map(f=>i*sector+f.x+f.w/2));
  for(const dir of [-1,1,-1]){
-  const path=(dir<0?[...steps].reverse():steps).filter(x=>x<4*span+260&&(x-a.x)*dir>0);
+  const path=(dir<0?[...steps].reverse():steps).filter(x=>(x-a.x)*dir>0);
   for(const x of path){
    for(let j=0;j<1500;j++){
     const distance=abs(x-a.x);
@@ -426,7 +426,7 @@ test("Physik: kompletter Hin- und Rückweg über offene Wege nur mit Lauftasten 
    assert.ok(abs(x-a.x)<6&&a.ground,'Landung bei '+x);
   }
  }
- assert.equal(g.lit.size,fires.length-1);assert.equal(g.unlocked.length,5);`);
+ assert.equal(g.lit.size,fires.length);assert.equal(g.unlocked.length,7);`);
 });
 test("Höhenpfad heilt, benachbarte Leuchtfeuer lösen keine Aktivierungsschleife aus", () => {
   logic(
@@ -445,4 +445,146 @@ test("Umschalt auf beiden Seiten, Menü per Tastatur, alter Epilog erreicht den 
  const epilogue=migrate({level:12,n:0,weapons:[2,1],elapsed:125});
  assert.ok(epilogue.wins.every(Boolean));assert.ok(epilogue.opened.every(Boolean));
  assert.equal(region(epilogue.checkpoint),4);`);
+});
+
+test("60 stationierte Gegner mit eigenen Programmen, wirksamen Affinitäten und Kampfpflicht", () => {
+  logic()(`const army=g.foes.filter(e=>e.b>=5);
+    assert.equal(army.length,60);
+    for(const key of [0,3])assert.equal(new Set(army.map(e=>e.profile[key])).size,60);
+    for(const b of [5,6,7]) {
+      const units=army.filter(e=>e.b===b);
+      assert.equal(units.length,20);assert.ok(units.some(e=>e.shielding));
+      for(const e of units){
+        const [name,,,program,weak,strong]=e.profile;
+        assert.notEqual(weak,strong);assert.ok(weapons[weak]&&weapons[strong]);
+        assert.equal(region(e.x),b);assert.ok(g.barriers.some(v=>v.guards.includes(e)));
+        assert.match(program,/^[SHDFZBRWAKT]+$/);
+        a.x=e.x-69;a.y=e.y;
+        for(const [j,action] of [...program].entries()) {
+          e.cool=0;e.lunge=0;g.shots=[];g.enemyTurn(e,.01);
+          assert.equal(e.turn,j+1,name);
+          if('DHS'.includes(action))assert.ok(e.lunge>0);
+          else if(action!=='T')assert.ok(g.shots.length>0,name);
+        }
+        e.stagger=1;g.hit(e,5,strong,e.y-25);const resisted=e.max-e.life;
+        e.life=e.max;g.hit(e,5,weak,e.y-25);assert.ok(e.max-e.life>resisted,name);
+      }
+    }
+    g.wins.fill(true);const gate=g.barriers[4];a.x=gate.x-10;a.y=204;a.vx=100;
+    keys.add('KeyD');tick(20);assert.equal(a.x,gate.x-9);
+    for(const e of gate.guards)g.hit(e,500,6);
+    tick(20);assert.ok(a.x>gate.x);
+  `);
+});
+
+test("Block, Parade und höhenabhängige Entwaffnung mit weiterkämpfendem Speerträger", () => {
+  logic()(`const e=new Enemy(5,a.x+10,a.y,0,false,0);g.foes=[e];
+    g.hit(e,3,5);assert.equal(e.life,e.max);assert.ok(e.deflect>0);
+    keys.add('KeyS');tick();g.hurt(a,false,e);assert.equal(a.stamina,88);assert.ok(e.stagger<=0);
+    keys.clear();tick(40);keys.add('KeyS');pressed.add('KeyS');tick();g.hurt(a,false,e);
+    assert.ok(e.stagger>0 && a.riposte>0 && !e.shielding);
+    g.hit(e,1,6,e.y-25);assert.equal(e.severed,false);
+    keys.clear();pressed.add('ShiftLeft');tick(17);
+    assert.ok(e.severed && e.life>0);assert.equal(g.limbs.length,1);
+    assert.equal(g.limbs[0].arm,'Speer');assert.ok(g.particles.filter(f=>f.col==='#b30823').length>=25);
+    tick(220);assert.ok(e.turn>0);assert.equal(g.shots.length,0);assert.equal(g.limbs.length,0);
+    assert.ok(a.hp<5 && !e.shielding);
+  `);
+});
+
+test("Pfützen benetzen nur am Boden, Fußabdrücke enden nach kurzer Wegstrecke und verblassen", () => {
+  logic()(`g.foes=[];g.hit(new Enemy(0,a.x,a.y,0),1);
+    assert.ok(g.stains[0].pool);a.ground=false;g.footprints(a,10);assert.equal(a.stain,0);
+    a.ground=true;keys.add('KeyD');tick(65);assert.ok(a.stain>0 && a.stain<112);
+    assert.ok(g.stains.filter(s=>!s.pool).length>=4);tick(85);assert.ok(a.stain<=0);
+    const n=g.stains.length;tick(30);assert.equal(g.stains.length,n);
+    keys.clear();tick(240);assert.ok(g.stains.every(s=>s.pool));tick(500);assert.equal(g.stains.length,0);`);
+});
+
+test("Ausholen, Folgeglieder und Erschöpfung unterscheiden schwere und schnelle Klinge", () => {
+  logic()(`assert.deepEqual(g.unlocked,[0]);assert.ok(!g.dashUnlocked);
+    assert.ok(styles[5].cost<styles[6].cost && styles[5].rest<styles[6].rest);
+    for(const w of [5,6]){
+      g.reset();a.weapon=w;const e=new Enemy(0,a.x+18,a.y,0);e.life=100;e.phase=-g.elapsed*2.6;g.foes=[e];
+      keys.add('ShiftLeft');tick();assert.equal(a.stamina,100-styles[w].cost);
+      tick(10);assert.equal(e.life<100,w===5);assert.equal(a.windup>0,w===6);
+      tick(Math.ceil(styles[w].rest*120)-14);pressed.add("ShiftLeft");tick(14);assert.equal(a.combo,1);
+      keys.clear();tick(160);a.stamina=0;a.regen=1;g.attack(a);assert.ok(!a.windup);
+      tick(190);assert.ok(a.stamina>10);
+    }`);
+});
+
+test("Nur zweimal dieselbe Richtung nach Freischaltung bricht eine geladene Schleuse", () => {
+  logic()(`function tap(code){pressed.add(code);tick(3)}
+    tap('KeyD');tap('KeyD');assert.equal(a.double,false);
+    g.wins.fill(true);g.foes=[];g.barriers=[];tick(50);
+    tap('KeyD');tap('KeyA');assert.equal(a.double,false);tick(41);tap('KeyA');assert.equal(a.double,false);
+    const s=g.seals[8];a.x=s.x+423;a.weapon=5;a.y=204;
+    keys.add('KeyD');tap('KeyD');tap('KeyD');assert.ok(a.double);tick(150);assert.equal(a.x,s.x+424);
+    for(const j of s.order)activate(s,j);assert.ok(s.charge>0);tick(620);assert.equal(s.step,0);
+    for(const j of s.order)activate(s,j);keys.add('KeyS');tap('ShiftLeft');tick(125);
+    assert.ok(!s.open && a.x===s.x+424);keys.delete('KeyS');tap('KeyD');tap('KeyD');assert.ok(s.open && a.x>s.x+424);
+  `);
+});
+
+test("Höhenpfade, Hochwasser, Pendel, Schatten und persistenter Fortschritt aller neuen Gebiete", () => {
+  logic()(`for(let b=5;b<=7;b++) {
+    assert.equal(available(b,g.wins),false);g.wins[b-1]=true;
+    const w=new Adventure(1,g.snapshot(),b),p=w.players[0];assert.equal(w.area,b);
+    const seals=w.seals.filter(s=>s.b===b);assert.equal(seals.length,2);
+    for(const s of seals){
+      p.weapon=sealWeapon(s);
+      for(let j=0;j<4;j++) {
+        const x=runeX(s,j);const y=runeY(s,j);
+        assert.ok(paths[s.x/sector].some(f=>x>=s.x+f.x&&x<=s.x+f.x+f.w&&y===f.y));
+        p.x=x;p.y=y-12;assert.equal(w.strikeRune(p),false);
+        for(let i=0;i<100;i++)if(obstruction(s,j,i*.1)){
+          p.y=y;w.elapsed=i*.1;assert.ok(w.strikeRune(p));assert.equal(s.step,0);break;
+        }
+      }
+      s.open=true;
+    }
+    const cp=fires.filter(x=>region(x)===b).pop();w.light(cp);
+    w.boss=new Enemy(b,arenaX(b)+155,204,3);w.boss.life=0;w.encounters();
+    w.hurt(p,true);w.update(.01);assert.equal(p.x,cp);
+    const saved=new Adventure(2,JSON.parse(JSON.stringify(w.snapshot())));
+    assert.ok(saved.wins[b] && saved.seals.filter(s=>s.b===b).every(s=>s.open));
+    assert.equal(saved.checkpoint,cp);assert.equal(saved.area,b);
+    for(const r of saved.players)r.x=arenaX(b)-40;saved.encounters();assert.equal(saved.boss,null);
+  }`);
+});
+
+test("Tiefenkulissen, Käfer, Bloom, Körperteile, Waffen, Schild und HUD werden gezeichnet", () => {
+  const { run, marks } = browser();
+  run(`start(1);const g=game,p=g.players[0];g.wins.fill(true);g.ttl=0;
+    for(const b of [5,6,7]){
+      p.x=g.camera=entry(b);render(g);hud(g);
+      assert.ok($('hud').innerHTML.includes(realms[biomes[b]][0]));
+      assert.ok($('hud').innerHTML.includes('Ausdauer'));
+      for(const e of g.foes.filter(e=>e.b===b)) {warrior(e);e.deflect=.1;warrior(e);}
+      for(const s of g.seals.filter(s=>s.b===b)) {
+        g.camera=p.x=runeX(s,1);p.y=runeY(s,1);render(g);assert.ok(hint(g).includes('Rot'));
+      }
+    }
+    const e=g.foes.find(v=>v.b===5);p.x=g.camera=e.x;p.y=e.y;
+    g.hit(e,4,6,e.y-12);assert.ok(e.severed);render(g);
+    p.guard=true;p.parry=.1;hero(p);p.guard=false;p.dash=.2;hero(p);p.dash=0;
+    for(const w of [5,6]) {p.weapon=w;p.windup=.03;render(g);p.windup=0;p.combo=1;p.swing=.2;hero(p);}
+    settings();$('go7').click();assert.equal(game.area,7);
+    deepPanorama.naturalWidth=3072;deepPanorama.naturalHeight=1728;deepPanorama.onload();
+    assert.ok(deepPainted);for(const l of biomes.slice(4))sky(l);bloom();
+  `);
+  assert.ok(marks.some(([op, c]) => op === "drawImage" && c.width === 320));
+  for (const src of [
+    "beetle(10,44,90,gold,time)",
+    "cascade(35,40,44,time)",
+    "foreground(11,333)",
+    "ruins(12,10)",
+  ]) {
+    marks.length = 0;
+    run("time=0;" + src);
+    const before = marks.splice(0);
+    run("time=1;" + src);
+    assert.notDeepEqual(before, marks);
+  }
 });

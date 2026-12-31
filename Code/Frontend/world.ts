@@ -14,6 +14,18 @@ function bind(id: number, action: number, code: string) {
   controls[id][action] = code;
 }
 class Rider implements Swordsman {
+  stamina = 100;
+  regen = 0;
+  parry = 0;
+  riposte = 0;
+  windup = 0;
+  combo = 0;
+  chain = 0;
+  double = false;
+  lastTap = 0;
+  tapWindow = 0;
+  stain = 0;
+  stride = 0;
   nearFire = -1;
   x = 0;
   y = 204;
@@ -41,6 +53,22 @@ class Rider implements Swordsman {
   ) {}
 }
 class Enemy {
+  profile?: Blueprint;
+  stage = 1;
+  stagger = 0;
+  deflect = 0;
+  severed = false;
+  facing = -1;
+  lunge = 0;
+  get shielding() {
+    return (
+      this.profile?.[1] === "Wache" &&
+      this.stagger <= 0 &&
+      this.lunge <= 0 &&
+      this.cool > 0.26 &&
+      !this.severed
+    );
+  }
   x: number;
   y: number;
   life: number;
@@ -57,17 +85,48 @@ class Enemy {
     public base: number,
     public kind: number,
     duo = false,
+    public type = -1,
   ) {
     this.x = home;
     this.y = base;
     this.phase = home % 17;
+    if (b >= 5)
+      this.profile =
+        kind === 3 ? generals[b - 5] : legions[b - 5][Math.max(0, type)];
+    else if (type === 20) this.profile = sentinel;
     this.life = this.max =
       kind === 3
-        ? Math.round([57, 72, 81, 96, 132][b] * (duo ? 1.45 : 1))
-        : 4 + b;
+        ? Math.round([57, 72, 81, 96, 132, 150, 180, 210][b] * (duo ? 1.45 : 1))
+        : this.profile
+          ? (b < 5
+              ? 9
+              : 13 + b + (type % 4) + (this.profile[1] === "Wache" ? 5 : 0)) *
+            (duo ? 1.4 : 1)
+          : 5 + b;
   }
 }
+interface Remnant {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  arm: Arm;
+  t: number;
+  dir: number;
+}
+interface Stain {
+  x: number;
+  y: number;
+  pool: boolean;
+  t: number;
+}
+interface Barrier {
+  x: number;
+  guards: Enemy[];
+}
 interface Projectile {
+  owner?: Enemy;
+  damage: number;
   x: number;
   y: number;
   vx: number;
@@ -89,6 +148,7 @@ interface Particle {
   size: number;
 }
 interface Progress {
+  fallen?: number[];
   checkpoint: number;
   weapons: number[];
   unlocked: number[];
@@ -136,7 +196,9 @@ function migrate(data: Legacy): Progress {
     lit: [checkpoint],
     heart: false,
     wins: [0, 1, 2, 3].map((i) => i < b || stage === 12),
-    opened: puzzles().map((s) => s.x < checkpoint),
+    opened: puzzles()
+      .slice(0, 8)
+      .map((s) => s.x < checkpoint),
   };
 }
 class Journey {
@@ -144,6 +206,9 @@ class Journey {
   dew: { x: number; y: number }[] = [];
   foes: Enemy[] = [];
   traps: { x: number; y: number }[] = [];
+  barriers: Barrier[] = [];
+  stains: Stain[] = [];
+  limbs: Remnant[] = [];
   seals = puzzles();
   boss: Enemy | null = null;
   shots: Projectile[] = [];
@@ -151,7 +216,10 @@ class Journey {
   sounds: Effect[] = [];
   checkpoint = entry(0);
   lit = new Set<number>();
-  wins = [false, false, false, false];
+  wins: boolean[] = biomes.map(() => false);
+  get dashUnlocked() {
+    return this.wins[4];
+  }
   unlocked = [0];
   elapsed = 0;
   ttl = 0;
@@ -168,7 +236,7 @@ class Journey {
       this.lit = new Set(data.lit);
       this.elapsed = data.elapsed;
       this.heart = data.heart;
-      this.wins = data.wins.slice();
+      this.wins = biomes.map((_, b) => !!data.wins[b]);
       this.unlocked = data.unlocked.slice();
       this.seals.forEach((s, i) => (s.open = !!data.opened[i]));
     }
@@ -194,7 +262,35 @@ class Journey {
         else this.foes.push(new Enemy(b, x, f.y, (j + i + 2 * b) % 3));
       }
     }
-    if (travel !== undefined && (travel < 4 || this.wins.every(Boolean)))
+    for (let b = 0; b < 4; b++) {
+      const x = realmStart(b) + 12 * sector;
+      const guard = new Enemy(b, x + 190, 204, 0, count === 2, 20);
+      this.foes.push(guard);
+      this.barriers.push({ x: x + 315, guards: [guard] });
+    }
+    for (let b = 5; b <= 7; b++) {
+      let type = 0;
+      for (const i of [0, 1, 2, 3, 4, 6, 7, 8, 9, 11]) {
+        const start = realmStart(b) + i * sector;
+        const tiles = paths[start / sector].filter((f) => !f.ledge);
+        const guards: Enemy[] = [];
+        for (const j of [1, 3]) {
+          const tile = tiles[tiles.length === 1 ? 0 : j];
+          const x =
+            start + (tiles.length === 1 ? j * 114 + 55 : tile.x + tile.w / 2);
+          const e = new Enemy(b, x, tile.y, type % 3, count === 2, type++);
+          this.foes.push(e);
+          guards.push(e);
+        }
+        this.barriers.push({ x: start + 453, guards });
+        if (i % 2 === 0)
+          this.dew.push({ x: start + tiles[0].w / 2, y: tiles[0].y });
+      }
+    }
+    for (const e of this.foes)
+      if (data?.fallen?.includes(e.home) || (this.wins[e.b] && e.profile))
+        e.life = 0;
+    if (travel !== undefined && available(travel, this.wins))
       this.checkpoint = entry(travel);
     this.reset();
   }
@@ -209,6 +305,7 @@ class Journey {
   }
   snapshot(): Progress {
     return {
+      fallen: this.foes.filter((e) => e.life <= 0).map((e) => e.home),
       checkpoint: this.checkpoint,
       weapons: this.players.map((p) => p.weapon),
       unlocked: this.unlocked.slice(),
@@ -243,6 +340,13 @@ class Journey {
     this.boss = null;
     this.shots = [];
     this.particles = [];
+    this.limbs = [];
+    this.stains = [];
+    for (const s of this.seals)
+      if (s.b >= 5 && !s.open) {
+        s.charge = 0;
+        s.step = 0;
+      }
     this.zoom = 1;
     for (const p of this.players) {
       Object.assign(p, new Rider(p.id, p.weapon));
@@ -262,14 +366,26 @@ class Journey {
     for (const p of this.players) if (!p.dead) p.hp = this.health;
     this.announce("✦  Leuchtfeuer  ·  " + realms[biomes[region(x)]][5]);
   }
-  hurt(p: Rider, fall = false) {
+  hurt(p: Rider, fall = false, source?: Enemy) {
     if (p.dead) return;
     if (!fall) {
-      if (p.guard && p.blockCD <= 0) {
-        p.blockCD = 0.32;
+      if (p.guard && p.blockCD <= 0 && p.stamina >= 12) {
+        p.blockCD = 0.29;
+        p.regen = 0.52;
+        p.stamina -= 12;
         this.sounds.push("block");
+        this.burst(p.x + 8 * p.dir, p.y - 10, gold);
+        if (p.parry > 0 && source) {
+          source.stagger = 1.45;
+          source.cool = 1.7;
+          source.lunge = source.vx = 0;
+          p.riposte = 1.35;
+          p.stamina = Math.min(100, p.stamina + 6);
+          this.announce("Parade · Jetzt kontern!");
+        }
+        return;
       }
-      if (p.guard || p.inv > 0 || p.dash > 0) return;
+      if ((p.guard && p.blockCD > 0) || p.inv > 0 || p.dash > 0) return;
     }
     this.burst(p.x, p.y - 10, p.id ? blue : red);
     this.sounds.push("hurt");
@@ -280,14 +396,101 @@ class Journey {
       p.guard = false;
     } else p.vy = -90;
   }
-  hit(e: Enemy, dmg: number, weapon = 0) {
+  hit(e: Enemy, dmg: number, weapon = 0, height = e.y - 10, critical = false) {
     if (e.hidden || e.life <= 0) return;
-    e.life -= dmg + (weapon === e.b + 1 ? 2 : 0);
+    if (e.shielding && weapon !== 6 && !critical) {
+      e.deflect = 0.34;
+      this.sounds.push("block");
+      this.burst(e.x, e.y - 12, gold);
+      return;
+    }
+    const spec = e.profile;
+    if (spec) {
+      if (weapon === spec[4]) dmg *= 1.6;
+      if (weapon === spec[5]) dmg *= 0.36;
+      if (e.shielding && weapon === 6) {
+        e.stagger = 0.72;
+        dmg *= 0.7;
+      }
+    } else if (weapon === e.b + 1 || (e.b === 4 && weapon === 4)) dmg += 2;
+    e.life -= Math.max(1, Math.round(dmg * (critical ? 1.6 : 1)));
+    if (e.kind === 3 && spec && e.stage < 3)
+      e.life = Math.max((e.max * (3 - e.stage)) / 3, e.life);
+    this.splatter(e, height);
+    if (
+      spec &&
+      e.kind !== 3 &&
+      !e.severed &&
+      (critical || weapon === 6) &&
+      abs(height - e.y + 12) <= 5
+    ) {
+      e.severed = true;
+      e.stagger = 0.55;
+      e.lunge = 0;
+      e.vx = 0;
+      this.limbs.push({
+        x: e.x,
+        y: height,
+        vx: 72 * e.facing,
+        vy: -104,
+        t: 1.55,
+        arm: spec[2],
+        dir: e.facing,
+      });
+      this.announce(spec[0] + " · entwaffnet");
+    }
     e.flash = 0.1;
     if (e.life > 0) this.sounds.push("impact");
     else {
+      this.dirty = true;
       this.sounds.push("defeat");
       this.burst(e.x, e.y - 15, realms[biomes[e.b]][4], true);
+    }
+  }
+  splatter(e: Enemy, y: number) {
+    for (let j = 0; j < 38; j++) {
+      const v = Math.random() * 135,
+        a = Math.random() * PI * 2;
+      this.particles.push({
+        x: e.x,
+        y,
+        vx: cos(a) * v,
+        vy: sin(a) * v - 44,
+        t: 0.2 + Math.random() * 0.42,
+        col: j % 4 ? "#b30823" : "#fa3245",
+        size: j % 6 ? 1 + Math.random() * 1.7 : 4,
+      });
+    }
+    const k = floor(e.x / sector);
+    const tile = paths[k]
+      ?.filter(
+        (f) =>
+          e.x >= k * sector + f.x &&
+          e.x <= k * sector + f.x + f.w &&
+          f.y >= e.y - 4,
+      )
+      .sort((a, b) => a.y - b.y)[0];
+    if (tile) this.stains.push({ x: e.x, y: tile.y, pool: true, t: 7 });
+  }
+  footprints(p: Rider, distance: number) {
+    if (!p.ground) return;
+    if (
+      this.stains.some(
+        (s) => s.pool && abs(s.y - p.y) < 4 && abs(s.x - p.x) < 11,
+      )
+    )
+      p.stain = 112;
+    if (p.stain <= 0) return;
+    p.stain -= distance;
+    p.stride += distance;
+    if (p.stride >= 10) {
+      p.stride = 0;
+      this.stains.push({
+        x: p.x,
+        y: p.y + (floor(p.stain / 10) % 2 ? 1 : -1),
+        pool: false,
+        t: 1.9,
+      });
     }
   }
   targets() {
@@ -302,6 +505,8 @@ class Journey {
     r = 3,
     kind = "normal",
     weapon = 0,
+    owner?: Enemy,
+    damage = 0,
   ) {
     this.shots.push({
       x,
@@ -314,19 +519,33 @@ class Journey {
       weapon,
       life: weapon ? 1.35 : kind === "bolt" ? 1 : 4,
       hits: new Set(),
+      owner,
+      damage,
     });
   }
   strikeRune(p: Rider) {
     for (const s of this.seals) {
-      if (s.open || abs(p.y - 204) > 31) continue;
+      if (s.open) continue;
       const i = s.cells.findIndex((_, j) => abs(p.x - runeX(s, j)) <= 26);
-      if (i < 0) continue;
-      if (p.weapon !== s.b + 1) {
-        this.announce(weapons[s.b + 1] + " benötigt");
+      if (
+        i < 0 ||
+        abs(p.y - runeY(s, i)) > (s.b >= 5 ? 5 : 31) ||
+        (s.b >= 5 && !p.ground)
+      )
+        continue;
+      if (p.weapon !== sealWeapon(s)) {
+        this.announce(weapons[sealWeapon(s)] + " benötigt");
+        return true;
+      }
+      const blocked = obstruction(s, i, this.elapsed);
+      if (blocked) {
+        this.announce(blocked + " · auf freie Rune warten");
+        this.ttl = 0.75;
+        this.sounds.push("block");
         return true;
       }
       activate(s, i);
-      this.burst(runeX(s, i), 182, realms[biomes[s.b]][4]);
+      this.burst(runeX(s, i), runeY(s, i) - 22, realms[biomes[s.b]][4]);
       this.sounds.push("impact");
       if (s.open) {
         this.sounds.push("seal");
@@ -338,36 +557,47 @@ class Journey {
     }
     return false;
   }
-  attack(p: Rider) {
-    const w = p.weapon;
-    p.cool = [0.32, 0.44, 0.36, 0.58, 0.47][w];
-    p.swing = 0.19;
-    this.sounds.push(w < 2 ? (w ? "spear" : "blade") : "shot");
-    if (w === 0) {
-      beginSwing(p);
+  attack(p: Rider, tapped = true) {
+    const w = p.weapon,
+      style = styles[w];
+    if (
+      p.stamina < style.cost ||
+      p.windup > 0 ||
+      p.guard ||
+      p.dash > 0 ||
+      p.cool > 0
+    )
       return;
-    }
-    if (w === 1) {
-      for (const e of this.targets()) {
-        const dx = (e.x - p.x) * p.dir,
-          r = e.kind === 3 ? 22 : 0;
-        if (dx >= -9 - r && dx < 54 + r && abs(e.y - p.y) < 29 + r)
-          this.hit(e, 5, w);
-      }
-      return;
-    }
+    p.stamina -= style.cost;
+    p.regen = 0.42;
+    p.combo =
+      p.chain > 0 && (tapped || w < 5)
+        ? (p.combo + 1) % style.damage.length
+        : 0;
+    p.chain = style.rest + 0.42;
+    p.cool = style.rest;
+    p.windup = style.wind;
+    beginSwing(p);
+    p.swing = style.wind + swingDuration;
+  }
+  release(p: Rider) {
+    const w = p.weapon,
+      style = styles[w];
+    p.swing = swingDuration;
+    this.sounds.push(w === 1 ? "spear" : style.reach.length ? "blade" : "shot");
+    if (style.reach.length) return;
     const aim = this.targets()
       .filter(
         (e) =>
           e.life > 0 &&
           !e.hidden &&
-          (e.x - p.x) * p.dir >= 0 &&
+          (e.x - p.x) * p.facing >= 0 &&
           abs(e.x - p.x) < 300,
       )
       .sort((a, b) => abs(a.x - p.x) - abs(b.x - p.x))[0];
     const angle = aim
       ? Math.atan2(aim.y - (aim.kind === 3 ? 21 : 8) - p.y + 10, aim.x - p.x)
-      : p.dir === 1
+      : p.facing === 1
         ? 0
         : PI;
     for (const d of w === 3 ? [-0.22, 0, 0.22] : [0])
@@ -380,6 +610,8 @@ class Journey {
         w === 4 ? 5 : 3,
         "ally",
         w,
+        undefined,
+        style.damage[p.combo],
       );
   }
 }

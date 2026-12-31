@@ -268,7 +268,7 @@ function horizon(l, step, title, mx, my, forest) {
             box(0, 137, 480, 82, wash(137, 219, haze + "00", haze + "83", sky + "00"));
     }
 }
-// Vier Panoramen mit prozeduralem Ersatzbild.
+// Zwei unabhängige Atlanten mit prozeduralem Ersatzbild.
 const panorama = document.createElement("img");
 let painted = false;
 panorama.onload = () => {
@@ -278,19 +278,29 @@ panorama.onload = () => {
     view = "";
 };
 panorama.src = "../../Assets/Doppelklinge/Nebelreiche.webp";
+const deepPanorama = document.createElement("img");
+let deepPainted = false;
+deepPanorama.onload = () => {
+    if (deepPanorama.naturalWidth === 3072 &&
+        deepPanorama.naturalHeight === 1728) {
+        deepPainted = true;
+        view = "";
+    }
+};
+deepPanorama.src = "../../Assets/Doppelklinge/Tiefenreiche.webp";
 function landscape(l, title = false) {
     const step = title ? 0 : 8;
     view = title ? "title" : String(l);
     c = backdrop;
     const [, sky, haze, rock, light] = realms[l];
     const r = rng(1471 + l * 163 + step * 17);
-    const forest = [0, 1, 6, 7, 12].includes(l);
+    const forest = [0, 1, 6, 7].includes(l);
     const ink = "#050c1b";
     const mx = title ? 92 : 80 + ((l * 79 + step * 21) % 304);
     const my = title ? 111 : 83 + 17 * sin(step + l);
-    if (painted && l !== 10) {
-        const index = biomes.indexOf(l);
-        c.drawImage(panorama, (index % 2) * 1536 + 8, floor(index / 2) * 864 + 4, 1520, 855, 0, 0, 480, 270);
+    if (l >= 10 ? deepPainted : painted) {
+        const index = biomes.indexOf(l) % 4;
+        c.drawImage(l >= 10 ? deepPanorama : panorama, (index % 2) * 1536 + 8, floor(index / 2) * 864 + 4, 1520, 855, 0, 0, 480, 270);
         box(0, 0, 480, 270, wash(0, 252, sky + "6f", rock + "17", haze + "24", ink + "ef"));
     }
     else {

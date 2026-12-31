@@ -15,7 +15,7 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
     c = terrainLayer;
     c.clearRect(0, 0, 480, 270);
     for (const { x, y, w, ledge } of floors) {
-      const depth = ledge ? 10 : 270 - y;
+      const depth = ledge ? 14 : 270 - y;
       const ink = "#050b1b";
       c.save();
       c.beginPath();
@@ -158,6 +158,7 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
       );
       box(x, y, w, 0.74, light);
       c.restore();
+      terrace(x, y, w, light, rock, r);
       for (let i = 0; i < w - 2; i += 1 + r() * 2) {
         const h = r() ** 2 * (moss ? 2 : 1);
         polygon(lip, x + i, y, x + i + 0.7, y - h, x + i + 2, y + 0.7);
@@ -168,6 +169,7 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
   }
   c.drawImage(terrainLayer.canvas, 0, 0, 480.15, 270);
   for (const { x, y, w } of floors) {
+    if (w > 58) beetle(x, y, w, light, time + roomNumber);
     if (l === 2) {
       const sign = Math.floor(x / 98) % 2 ? 1 : -1;
       for (let i = 0; i < w - 10; i += 12) {
@@ -180,7 +182,8 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
         const dy = (time * 36 + j * 12) % 72;
         glow(x + w + 8 + sin(j * 3 + time) * 4, y - dy, 4, "#ffb2357a");
       }
-    } else if ([0, 1, 4, 5, 6, 7, 10, 11, 12].includes(l)) {
+    }
+    if (l !== 2) {
       for (let i = 7; i < w; i += 19)
         tuft(x + i, y, 0.75 + sin(i + x) * 0.28, light, time);
     }

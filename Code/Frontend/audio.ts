@@ -136,3 +136,55 @@ function playEffect(
       break;
   }
 }
+
+// Eigene Partitur: atmende Bordunflächen und versetzte, ausklingende Glocken.
+// Die Audio-Uhr taktet die Stimmen unabhängig von der Bildrate.
+class Score {
+  bus: GainNode;
+  next: number;
+  beat = 0;
+  silent?: boolean;
+  constructor(private audio: AudioContext) {
+    this.bus = audio.createGain();
+    this.bus.connect(audio.destination);
+    this.next = audio.currentTime;
+  }
+  voice(note: number, length: number, volume: number, rise: number) {
+    const tone = this.audio.createOscillator(),
+      env = this.audio.createGain();
+    tone.frequency.setValueAtTime(110 * 2 ** (note / 12), this.next);
+    env.gain.setValueAtTime(0, this.next);
+    env.gain.linearRampToValueAtTime(volume, this.next + rise);
+    env.gain.exponentialRampToValueAtTime(0.0001, this.next + length);
+    tone.connect(env).connect(this.bus);
+    tone.start(this.next);
+    tone.stop(this.next + length);
+  }
+  pump(b: number, fight: boolean, silent: boolean) {
+    const now = this.audio.currentTime;
+    if (this.silent !== silent) {
+      this.bus.gain.setValueAtTime(silent ? 0 : 0.72, now);
+      this.silent = silent;
+    }
+    this.next = Math.max(this.next, now);
+    while (this.next < now + 0.4) {
+      const bar = Math.floor(this.beat / 8) % 8;
+      const root = [0, 5, -2, 3][b % 4] + [0, -4, 3, -2, 5, 0, -4, -2][bar];
+      const pulse = fight ? 0.235 : 0.36;
+      if (this.beat % 8 === 0) {
+        for (const n of [0, 7, bar % 3 === 0 ? 15 : 14, 19])
+          this.voice(root + n, pulse * 14, 0.07, 0.48);
+      }
+      if (fight && this.beat % 2 === 0) this.voice(root - 5, 0.48, 0.11, 0.016);
+      const bell = [
+        19, -1, 26, 22, -1, 15, -1, 19, 24, 31, -1, 26, 19, -1, 14, -1,
+      ][this.beat % 16];
+      if (bell > 0) {
+        this.voice(root + bell, 2.4, 0.045, 0.04);
+        this.voice(root + bell + 12.05, 1.1, 0.012, 0.015);
+      }
+      this.beat++;
+      this.next += pulse;
+    }
+  }
+}

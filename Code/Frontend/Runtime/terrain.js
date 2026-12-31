@@ -1,12 +1,19 @@
 "use strict";
-const terrainLayer = surface();
-let groundKey = "";
+const terrainCache = new Map();
 function stonework(floors, l, roomNumber) {
     const key = `${l}/${roomNumber}/${floors.length}`;
     const [, sky, haze, rock, light] = realms[l];
-    if (key !== groundKey) {
+    let terrainLayer = terrainCache.get(key);
+    if (!terrainLayer) {
+        if (terrainCache.size >= 5) {
+            const first = terrainCache.keys().next().value;
+            terrainLayer = terrainCache.get(first);
+            terrainCache.delete(first);
+        }
+        else
+            terrainLayer = surface();
+        terrainCache.set(key, terrainLayer);
         const r = rng(77 + roomNumber * 71 + l * 59);
-        groundKey = key;
         c = terrainLayer;
         c.clearRect(0, 0, 480, 270);
         for (const { x, y, w, ledge } of floors) {
@@ -72,7 +79,7 @@ function stonework(floors, l, roomNumber) {
         }
         c = ctx;
     }
-    c.drawImage(terrainLayer.canvas, 0, 0, 480, 270);
+    c.drawImage(terrainLayer.canvas, 0, 0, 480.15, 270);
     for (const { x, y, w } of floors) {
         if (l === 2) {
             const sign = Math.floor(x / 98) % 2 ? 1 : -1;
@@ -150,7 +157,13 @@ function spikes(x, y) {
     for (let i = -1; i <= 1; i++) {
         const a = x + i * 7;
         const side = c.createLinearGradient(a - 3.5, y, a + 3.5, y);
-        for (const [j, col] of ["#652632", "#ff6948", "#ffbc87", "#891621", "#1d111d"].entries())
+        for (const [j, col] of [
+            "#652632",
+            "#ff6948",
+            "#ffbc87",
+            "#891621",
+            "#1d111d",
+        ].entries())
             side.addColorStop(j / 4, col);
         polygon(side, a - 3.7, y, a, y - 12, a + 3.7, y);
         polygon("#53092077", a, y - 12, a + 3.4, y, a + 0.6, y - 1.4);

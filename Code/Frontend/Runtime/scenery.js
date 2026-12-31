@@ -1,5 +1,5 @@
 "use strict";
-// Weltkoordinaten bleiben bei 480 × 270. Statische Ebenen werden nur beim Raumwechsel gemalt.
+// Weltkoordinaten bleiben bei 480 × 270. Statische Ebenen werden nur beim Biomwechsel gemalt.
 const canvas = document.querySelector("#world");
 const ctx = canvas.getContext("2d");
 const resolution = canvas.width / 480;
@@ -89,7 +89,9 @@ function massif(x, y, lightX, l, seed) {
     for (let i = 0; i < 512; i++) {
         const dx = (i - 256) * 0.4;
         const h = strata[row * 512 + i];
-        const top = y + abs(dx) * (dune ? 0.48 : 0.85) + (h - strata[row * 512 + 256]) * rough;
+        const top = y +
+            abs(dx) * (dune ? 0.48 : 0.85) +
+            (h - strata[row * 512 + 256]) * rough;
         const exposed = (top - last) * (lightX < x ? -1 : 1);
         last = top;
         const drift = dx * 0.31 + h * rough;
@@ -266,20 +268,19 @@ function horizon(l, step, title, mx, my, forest) {
             box(0, 137, 480, 82, wash(137, 219, haze + "00", haze + "83", sky + "00"));
     }
 }
-// Zwölf unabhängige Fernsichten, zeilenweise in drei Spalten. Bis die
-// Bilddatei vollständig geladen ist, bleibt der prozedurale Horizont aktiv.
+// Vier Panoramen mit prozeduralem Ersatzbild.
 const panorama = document.createElement("img");
 let painted = false;
 panorama.onload = () => {
-    if (panorama.naturalWidth !== 3840 || panorama.naturalHeight !== 2880)
+    if (panorama.naturalWidth !== 3072 || panorama.naturalHeight !== 1728)
         return;
     painted = true;
     view = "";
 };
-panorama.src = "../../Assets/Doppelklinge/reiche.webp";
+panorama.src = "../../Assets/Doppelklinge/Nebelreiche.webp";
 function landscape(l, title = false) {
-    const step = title ? 0 : n;
-    view = title ? "title" : `${l}/${step}`;
+    const step = title ? 0 : 8;
+    view = title ? "title" : String(l);
     c = backdrop;
     const [, sky, haze, rock, light] = realms[l];
     const r = rng(1471 + l * 163 + step * 17);
@@ -287,13 +288,9 @@ function landscape(l, title = false) {
     const ink = "#050c1b";
     const mx = title ? 92 : 80 + ((l * 79 + step * 21) % 304);
     const my = title ? 111 : 83 + 17 * sin(step + l);
-    if (painted && l < 12) {
-        // Der Ausschnitt wandert von der Totale bis zur Bossarena ins Tal.
-        const inset = title ? 8 : 10 + step * 6;
-        const u = (l % 3) * 1280 + inset * (1 + 0.72 * sin(step * 0.34));
-        const v = floor(l / 3) * 720 + inset * 0.5625;
-        const w = 1280 - inset * 2;
-        c.drawImage(panorama, u, v, w, (w * 9) / 16, 0, 0, 480, 270);
+    if (painted && l !== 10) {
+        const index = biomes.indexOf(l);
+        c.drawImage(panorama, (index % 2) * 1536 + 8, floor(index / 2) * 864 + 4, 1520, 855, 0, 0, 480, 270);
         box(0, 0, 480, 270, wash(0, 252, sky + "6f", rock + "17", haze + "24", ink + "ef"));
     }
     else {

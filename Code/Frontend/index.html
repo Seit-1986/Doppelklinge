@@ -2,25 +2,40 @@
 <html lang="de">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Doppelklinge · Lokaler Koop</title>
+  <title>Doppel Klinge</title>
+  <link rel="icon" href="../../Assets/Doppelklinge/klingen.svg" />
   <link rel="stylesheet" href="style.css" />
   <main>
     <canvas
-      id="world" width="1440"
+      id="world"
+      width="1440"
       height="810"
-      aria-label="Doppelklinge – Spielwelt"
+      aria-label="Doppel Klinge – Spielwelt"
     ></canvas>
     <section id="menu">
-      <div class="rule">LOKALER KOOP</div>
-      <h1>Doppelklinge</h1>
-      <div class="subtitle">ZWEI KRIEGER &nbsp; ◆ &nbsp; ZWÖLF REICHE</div>
-      <a id="share" aria-label="Doppelklinge über QR-Code teilen">
+      <div class="rule">◆</div>
+      <h1>Doppel Klinge</h1>
+      <div class="subtitle">Die vier Siegel</div>
+      <a id="share" aria-label="Doppel Klinge über QR-Code teilen">
         <canvas width="148" height="148"></canvas><span></span>
       </a>
-      <button id="play">Spiel starten</button>
-      <button id="help">Steuerung</button>
+      <div class="modes">
+        <button id="solo">Einzelspieler</button
+        ><button id="play">Zweispieler</button>
+      </div>
+      <button id="help">Einstellungen</button>
     </section>
     <nav>
+      <button
+        id="pause"
+        aria-label="Pause und Einstellungen"
+        title="Pause (Esc)"
+        hidden
+      >
+        <svg viewBox="0 0 24 24">
+          <path d="M8 5v14M16 5v14" stroke-width="4" />
+        </svg>
+      </button>
       <button id="audio" aria-label="Ton umschalten" title="Ton (M)">
         <svg viewBox="0 0 24 24">
           <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
@@ -47,8 +62,8 @@
   <script src="Runtime/terrain.js"></script>
   <script src="Runtime/creatures.js"></script>
   <script src="Runtime/actors.js"></script>
-  <script src="world.js"></script>
-  <script src="art.js"></script>
-  <script src="game.js"></script>
-  <script src="browser.js"></script>
+  <script src="Runtime/world.js"></script>
+  <script src="Runtime/game.js"></script>
+  <script src="Runtime/art.js"></script>
+  <script src="Runtime/browser.js"></script>
 </html>

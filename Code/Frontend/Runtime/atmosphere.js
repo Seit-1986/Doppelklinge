@@ -20,7 +20,7 @@ function weather(l, t) {
     const rain = l === 1 || l === 7;
     const snow = l === 6;
     const ash = l === 8 || l === 2;
-    const wind = l === 7 ? 78 : rain ? 43 : 7;
+    const wind = l === 7 ? 78 : rain ? 43 : l === 0 ? 21 : 7;
     const light = realms[l][4];
     c.save();
     c.globalAlpha = rain ? 0.9 : 0.55;
@@ -36,7 +36,16 @@ function weather(l, t) {
         const x = ((j * 73 + t * wind * speed + sin(t + j) * 5 + 500) % 500) - 10;
         const drift = rain ? 175 : snow ? 23 : ash ? -24 : -4;
         const y = ((((j * 37 + t * drift * speed) % 288) + 288) % 288) - 8;
-        if (rain) {
+        if (l === 0 && j % 3 === 0) {
+            const dx = x + 12 * sin(t * 1.6);
+            glow(dx, y, 5, "#74ffd164");
+            polygon(light, dx - 2, y, dx, y - 1, dx + 2, y + sin(t * 3 + j) * 2, dx, y + 0.6);
+        }
+        else if (l === 3 && j % 4 === 0) {
+            glow(x, y, 7, "#ffa7ff60");
+            line(x, y, x + 1, y + 5, light, 0.5);
+        }
+        else if (rain) {
             line(x, y, x + wind * 0.053 * speed, y + 9 * speed, "#c2ebff68", 0.19 + depth * 0.35);
         }
         else if (snow) {

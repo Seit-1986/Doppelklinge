@@ -24,13 +24,13 @@ with sync_playwright() as pw:
     page.click('#play')
     for key in ['d', 'ArrowRight', 'w', 'ArrowUp']:
         page.keyboard.down(key)
-    page.wait_for_function('players.every(p=>p.vx>0 && !p.ground)')
+    page.wait_for_function('game.players.every(p=>p.vx>0 && !p.ground)')
     for key in ['d', 'ArrowRight', 'w', 'ArrowUp']:
         page.keyboard.up(key)
     page.keyboard.press('Escape')
     assert page.evaluate('mode') == 'pause'
     page.click('#resume')
-    page.evaluate((root/'Code/Tests/Frontend/scenarios.js').read_text())
+    page.evaluate((root/'Code/Tests/Frontend/scenarios.js').read_text().strip().rstrip(';'))
     assert not errors, errors
     print('Browser and game scenarios passed.')
 server.shutdown()

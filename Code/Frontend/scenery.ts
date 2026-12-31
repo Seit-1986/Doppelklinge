@@ -1,14 +1,10 @@
-// Weltkoordinaten bleiben bei 480 × 270. Statische Ebenen werden nur beim Raumwechsel gemalt.
+// Weltkoordinaten bleiben bei 480 × 270. Statische Ebenen werden nur beim Biomwechsel gemalt.
 const canvas = document.querySelector<HTMLCanvasElement>("#world")!;
 const ctx = canvas.getContext("2d")!;
 const resolution = canvas.width / 480;
 ctx.scale(resolution, resolution);
 let c = ctx,
   time = 0;
-declare const realms: string[][];
-declare const gold: string;
-declare let n: number;
-
 type Paint = string | CanvasGradient;
 function box(x: number, y: number, w: number, h: number, color: Paint) {
   c.fillStyle = color;
@@ -55,7 +51,8 @@ function wash(top: number, bottom: number, ...colors: string[]) {
   return g;
 }
 function rng(seed: number) {
-  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  return () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 function surface() {
   const layer = document.createElement("canvas");
@@ -93,7 +90,10 @@ function massif(x: number, y: number, lightX: number, l: number, seed: number) {
   for (let i = 0; i < 512; i++) {
     const dx = (i - 256) * 0.4;
     const h = strata[row * 512 + i];
-    const top = y + abs(dx) * (dune ? 0.48 : 0.85) + (h - strata[row * 512 + 256]) * rough;
+    const top =
+      y +
+      abs(dx) * (dune ? 0.48 : 0.85) +
+      (h - strata[row * 512 + 256]) * rough;
     const exposed = (top - last) * (lightX < x ? -1 : 1);
     last = top;
     const drift = dx * 0.31 + h * rough;
@@ -102,7 +102,17 @@ function massif(x: number, y: number, lightX: number, l: number, seed: number) {
     if (sunward || exposed > 0.32) {
       c.save();
       c.globalAlpha = sunward ? 0.68 : 0.24;
-      polygon(rim, x + dx, top, x + dx + 0.7, top, x + dx + drift + 1, 186, x + dx + drift, 186);
+      polygon(
+        rim,
+        x + dx,
+        top,
+        x + dx + 0.7,
+        top,
+        x + dx + drift + 1,
+        186,
+        x + dx + drift,
+        186,
+      );
       c.restore();
     }
     if (!dune && top < y + 32 + 23 * h) {
@@ -120,7 +130,14 @@ function massif(x: number, y: number, lightX: number, l: number, seed: number) {
   }
   if (lava) glow(x, y, 35, "#ff7826c2");
 }
-function horizon(l: number, step: number, title: boolean, mx: number, my: number, forest: boolean) {
+function horizon(
+  l: number,
+  step: number,
+  title: boolean,
+  mx: number,
+  my: number,
+  forest: boolean,
+) {
   const [, sky, haze, rock, light] = realms[l];
   const r = rng(332 + l * 163 + step * 17);
   box(0, 0, 480, 270, wash(0, 232, "#020617", sky, rock, haze, sky));
@@ -140,12 +157,22 @@ function horizon(l: number, step: number, title: boolean, mx: number, my: number
   const radius = title ? 27 : 16 + r() * 9;
   glow(mx, my, 83, light + "95");
   glow(mx, my, radius * 1.42, "#fffbeeea");
-  disc(mx, my, radius, wash(my - radius, my + radius, "#fffcec", "#fff7d9", light));
+  disc(
+    mx,
+    my,
+    radius,
+    wash(my - radius, my + radius, "#fffcec", "#fff7d9", light),
+  );
   c.save();
   c.clip();
   c.drawImage(vapor, mx - radius, my - radius, radius * 2, radius * 2);
   for (let i = 0; i < 90; i++)
-    disc(mx + (r() - 0.5) * radius * 2, my + (r() - 0.5) * radius * 2, r() ** 3 * 2.8, rock + "1a");
+    disc(
+      mx + (r() - 0.5) * radius * 2,
+      my + (r() - 0.5) * radius * 2,
+      r() ** 3 * 2.8,
+      rock + "1a",
+    );
   c.restore();
   if (l === 3 || l === 10) disc(mx + 6, my - 5, radius * 0.98, sky);
   glow(mx, my, 1.85 * radius, "#fffbd885");
@@ -168,7 +195,8 @@ function horizon(l: number, step: number, title: boolean, mx: number, my: number
     box(x - w / 2, y, w, 190 - y, rock);
     box(x, y, w / 2, 190 - y, sky + "99");
     box(x - w / 2, y, 0.7, 190 - y, light + "6f");
-    for (let i = 0; i < 2; i++) box(x - w * 0.62, y + i * 4, w * 1.24, 1.6, sky);
+    for (let i = 0; i < 2; i++)
+      box(x - w * 0.62, y + i * 4, w * 1.24, 1.6, sky);
     polygon(
       sky,
       x - w * 0.68,
@@ -182,7 +210,17 @@ function horizon(l: number, step: number, title: boolean, mx: number, my: number
       x + w * 0.68,
       y,
     );
-    polygon(haze + "75", x - w * 0.68, y, x - w * 0.2, y - w, x, y - w * 2.35, x - 0.5, y);
+    polygon(
+      haze + "75",
+      x - w * 0.68,
+      y,
+      x - w * 0.2,
+      y - w,
+      x,
+      y - w * 2.35,
+      x - 0.5,
+      y,
+    );
     line(x, y - w * 2, x, y - w * 2.65, light, 0.4);
     disc(x, y - w * 2.65, 0.44, gold);
     glow(x, y - w * 2.65, 4, "#ffc251b0");
@@ -270,16 +308,30 @@ function horizon(l: number, step: number, title: boolean, mx: number, my: number
           box(x, y, 11, 95, rock);
           box(x - 2, y, 15, 3, sky);
           box(x, y + 5, 11, 1, gold);
-          for (let j = 0; j < 8; j++) glow(x + 6 + j * 4, y - j * 5, 12 + j, sky + "65");
+          for (let j = 0; j < 8; j++)
+            glow(x + 6 + j * 4, y - j * 5, 12 + j, sky + "65");
           glow(x + 6, y, 16, "#ffb76691");
         }
       } else if (l === 4 || l === 8 || l === 6 || l === 7) {
-        for (const j of [-1, 1, 0]) massif(j * 63, 76 + abs(j) * 31, mx - center, l, step + j + 2);
+        for (const j of [-1, 1, 0])
+          massif(j * 63, 76 + abs(j) * 31, mx - center, l, step + j + 2);
       } else {
         for (let i = 0; i < 19; i++) {
           const x = r() * 167 - 83,
             y = 76 + r() * 68;
-          polygon(rock, x, 184, x - 11, y + 19, x, y, x + 9, y + 19, x + 14, 184);
+          polygon(
+            rock,
+            x,
+            184,
+            x - 11,
+            y + 19,
+            x,
+            y,
+            x + 9,
+            y + 19,
+            x + 14,
+            184,
+          );
           polygon(light + "94", x, 184, x - 11, y + 19, x, y, x - 5, y + 22);
         }
         if (l === 3) {
@@ -291,22 +343,28 @@ function horizon(l: number, step: number, title: boolean, mx: number, my: number
       c.restore();
     }
     glow(235, base + 8, 177, haze + "b3");
-    if (layer === 1) box(0, 137, 480, 82, wash(137, 219, haze + "00", haze + "83", sky + "00"));
+    if (layer === 1)
+      box(
+        0,
+        137,
+        480,
+        82,
+        wash(137, 219, haze + "00", haze + "83", sky + "00"),
+      );
   }
 }
-// Zwölf unabhängige Fernsichten, zeilenweise in drei Spalten. Bis die
-// Bilddatei vollständig geladen ist, bleibt der prozedurale Horizont aktiv.
+// Vier Panoramen mit prozeduralem Ersatzbild.
 const panorama = document.createElement("img");
 let painted = false;
 panorama.onload = () => {
-  if (panorama.naturalWidth !== 3840 || panorama.naturalHeight !== 2880) return;
+  if (panorama.naturalWidth !== 3072 || panorama.naturalHeight !== 1728) return;
   painted = true;
   view = "";
 };
-panorama.src = "../../Assets/Doppelklinge/reiche.webp";
+panorama.src = "../../Assets/Doppelklinge/Nebelreiche.webp";
 function landscape(l: number, title = false) {
-  const step = title ? 0 : n;
-  view = title ? "title" : `${l}/${step}`;
+  const step = title ? 0 : 8;
+  view = title ? "title" : String(l);
   c = backdrop;
   const [, sky, haze, rock, light] = realms[l];
   const r = rng(1471 + l * 163 + step * 17);
@@ -314,14 +372,26 @@ function landscape(l: number, title = false) {
   const ink = "#050c1b";
   const mx = title ? 92 : 80 + ((l * 79 + step * 21) % 304);
   const my = title ? 111 : 83 + 17 * sin(step + l);
-  if (painted && l < 12) {
-    // Der Ausschnitt wandert von der Totale bis zur Bossarena ins Tal.
-    const inset = title ? 8 : 10 + step * 6;
-    const u = (l % 3) * 1280 + inset * (1 + 0.72 * sin(step * 0.34));
-    const v = floor(l / 3) * 720 + inset * 0.5625;
-    const w = 1280 - inset * 2;
-    c.drawImage(panorama, u, v, w, (w * 9) / 16, 0, 0, 480, 270);
-    box(0, 0, 480, 270, wash(0, 252, sky + "6f", rock + "17", haze + "24", ink + "ef"));
+  if (painted && l !== 10) {
+    const index = biomes.indexOf(l);
+    c.drawImage(
+      panorama,
+      (index % 2) * 1536 + 8,
+      floor(index / 2) * 864 + 4,
+      1520,
+      855,
+      0,
+      0,
+      480,
+      270,
+    );
+    box(
+      0,
+      0,
+      480,
+      270,
+      wash(0, 252, sky + "6f", rock + "17", haze + "24", ink + "ef"),
+    );
   } else {
     horizon(l, step, title, mx, my, forest);
   }
@@ -382,7 +452,17 @@ function landscape(l: number, title = false) {
             b = y - r() * 43;
           disc(a, b - 3, 1.6 + r() * 4, ink);
           const d = (r() - 0.5) * 12;
-          polygon(j % 4 ? ink : rock, a - 2, b - 3, a + 1, b - 3, a + d, b + 3, a - 1, b);
+          polygon(
+            j % 4 ? ink : rock,
+            a - 2,
+            b - 3,
+            a + 1,
+            b - 3,
+            a + d,
+            b + 3,
+            a - 1,
+            b,
+          );
         }
         const len = 8 + r() * 48;
         line(x, y - 9, x + 1, y + len, ink, 0.55);

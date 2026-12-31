@@ -1,4 +1,3 @@
-declare const red: string, blue: string;
 interface Knight {
   x: number;
   y: number;
@@ -33,19 +32,37 @@ function hero(p: Knight, s = 1, title = false) {
   const walk = abs(p.vx) > 9;
   const stride = time * 15 + id;
   const step = p.ground ? (walk ? sin(stride) * 3.6 : 1.6) : 2.8;
-  const rise = p.ground ? (walk ? 0.8 * cos(stride * 2) : sin(time * 3 + id) * 0.26) : -1;
+  const rise = p.ground
+    ? walk
+      ? 0.8 * cos(stride * 2)
+      : sin(time * 3 + id) * 0.26
+    : -1;
   const glint = title ? "#ffe4aa" : "#f6ffff";
   // Gelenke von der bewegten Hüfte zu den aufgesetzten Stiefeln.
   for (const d of [-1, 1]) {
     const dx = d * (0.9 + step);
-    const dy = p.ground ? (walk ? Math.min(0, d * cos(stride) * 2.7) : 0) : d - 2;
+    const dy = p.ground
+      ? walk
+        ? Math.min(0, d * cos(stride) * 2.7)
+        : 0
+      : d - 2;
     const knee = 0.85 + dx * 0.63 - dy * 0.7;
     const bend = -6.1 + (rise + dy) * 0.5;
     const leg = wash(bend - 2, dy, "#192534", "#86989e", "#23303d", "#16151b");
     line(d, -11 + rise, knee, bend, ink, 3.6);
     line(d, -11 + rise, knee, bend, "#4b4c52", 2.5);
     line(knee, bend, dx, dy - 1, ink, 3.2);
-    polygon(leg, knee - 1.4, bend, knee + 1.35, bend, dx + 0.95, dy - 1, dx - 0.9, dy - 1);
+    polygon(
+      leg,
+      knee - 1.4,
+      bend,
+      knee + 1.35,
+      bend,
+      dx + 0.95,
+      dy - 1,
+      dx - 0.9,
+      dy - 1,
+    );
     line(knee + 0.8, bend, dx + 0.65, dy - 1, glint, 0.29);
     polygon(
       ink,
@@ -105,7 +122,27 @@ function hero(p: Knight, s = 1, title = false) {
     glint,
   ].entries())
     steel.addColorStop(i / 6, color);
-  polygon(ink, -4, -17, 1, -20, 4, -18, 4.7, -15, 3, -12, 4.6, -8, 0, -9, -4.7, -8, -3.2, -12);
+  polygon(
+    ink,
+    -4,
+    -17,
+    1,
+    -20,
+    4,
+    -18,
+    4.7,
+    -15,
+    3,
+    -12,
+    4.6,
+    -8,
+    0,
+    -9,
+    -4.7,
+    -8,
+    -3.2,
+    -12,
+  );
   polygon(steel, -3.8, -17, 1, -19.2, 3.6, -18, 4, -15, 2.6, -12, -2.7, -12);
   polygon("#1523368a", -3, -17, 1.8, -14.5, 4, -16, 2.6, -12, -2.7, -12);
   line(1.7, -18, 1.9, -13.1, glint, 0.33);
@@ -138,7 +175,8 @@ function hero(p: Knight, s = 1, title = false) {
   line(0, -21.48, 3.48, -22.05, accent, 0.39);
   polygon(steel, -0.5, -21.1, 3.95, -21.5, 2.55, -18.7, 0.2, -19.35);
   line(3.9, -21.4, 2.54, -18.8, glint, 0.36);
-  for (let i = 0; i < 3; i++) line(0.66 + i * 0.68, -20.68, 0.71 + i * 0.68, -19.7, ink, 0.26);
+  for (let i = 0; i < 3; i++)
+    line(0.66 + i * 0.68, -20.68, 0.71 + i * 0.68, -19.7, ink, 0.26);
   disc(-1, -21.8, 0.43, gold);
   const wave = sin(wind) * 0.83;
   c.fillStyle = wash(-27, -21, accent, cloth, ink);
@@ -184,7 +222,33 @@ function hero(p: Knight, s = 1, title = false) {
   } else if (title || p.weapon >= 0) {
     c.save();
     c.translate(grip, gripY);
-    if (p.weapon === 2) {
+    if (p.weapon === 3 || p.weapon === 4) {
+      const color = realms[biomes[p.weapon - 1]][4];
+      const pull = clamp(p.swing / 0.19, 0, 1);
+      glow(8, 0, 9 + 10 * pull, color + "88");
+      if (p.weapon === 3) {
+        c.beginPath();
+        c.moveTo(0, -12);
+        c.quadraticCurveTo(13, 0, 0, 12);
+        c.strokeStyle = gold;
+        c.lineWidth = 1.6;
+        c.stroke();
+        for (const d of [-1, 1]) line(0, d * 12, -6 * pull, 0, color, 0.5);
+        line(-6 * pull, 0, 13, 0, color);
+        polygon("#fffeee", 10, -2, 16, 0, 10, 2);
+      } else {
+        line(-4, 4, 10, -4, gold, 1.4);
+        ring(11, -5, 4, color, 1);
+        for (let i = 0; i < 5; i++)
+          disc(
+            11 + 4 * cos(i * 1.257 + time),
+            -5 + 4 * sin(i * 1.257 + time),
+            0.8,
+            "#ffffff",
+          );
+        disc(11, -5, 2, color);
+      }
+    } else if (p.weapon === 2) {
       const kick = Math.max(0, p.swing / 0.19) ** 4;
       c.rotate(-kick * 0.19);
       polygon(ink, -6, -1.8, 5, -1.8, 5, 1.5, 0, 1.4, -6, 3);
@@ -198,6 +262,8 @@ function hero(p: Knight, s = 1, title = false) {
       polygon(wash(-2, 2, glint, "#9bbecf", ink), 27, 0, 31, -2, 38, 0, 31, 2);
       line(29, 0, 37, 0, glint, 0.37);
       box(27, -1.5, 1, 3, gold);
+      glow(34, 0, 8, "#80ffe4ae");
+      for (const d of [-1, 1]) polygon("#70efbe", 22, 0, 24, 0, 19, d * 4);
     } else {
       c.rotate(title ? -1.03 + sin(time * 1.6 + id) * 0.015 : angle);
       if (trail) {
@@ -221,7 +287,19 @@ function hero(p: Knight, s = 1, title = false) {
       line(-3.7, 0, 3, 0, "#553429", 1.38);
       disc(-3.8, 0, 1.08, gold);
       disc(-3.8, 0, 0.63, "#553429");
-      polygon(ink, 2, -2, length - 3, -1.4, length + 1, 0, length - 3, 1.4, 2, 2);
+      polygon(
+        ink,
+        2,
+        -2,
+        length - 3,
+        -1.4,
+        length + 1,
+        0,
+        length - 3,
+        1.4,
+        2,
+        2,
+      );
       polygon(
         wash(-1.55, 1.55, "#fffef2", "#8eacbb", "#e4f2f4"),
         2,
@@ -247,7 +325,21 @@ function hero(p: Knight, s = 1, title = false) {
         1.55,
       );
       line(4, 0, length - 3, 0, glint, 0.26);
-      polygon(gold, 4.1, -4.6, 3.52, -0.2, 4.1, 4.6, 2.8, 3.8, 2.2, 0, 2.8, -3.8);
+      polygon(
+        gold,
+        4.1,
+        -4.6,
+        3.52,
+        -0.2,
+        4.1,
+        4.6,
+        2.8,
+        3.8,
+        2.2,
+        0,
+        2.8,
+        -3.8,
+      );
       disc(3, 0, 1.35, ink);
       disc(3, 0, 0.92, accent);
       if (title) {
@@ -267,7 +359,8 @@ function flock(l: number, t: number) {
   if (![0, 1, 6, 7, 11, 12].includes(l)) return;
   for (let j = 0; j < 7; j++) {
     const x = ((t * 14 + 166 - j * 7 + 560) % 560) - 38;
-    const y = 114 + sin(t * 0.72 + j) * 3 + sin(j * 3.4) * 9 + cos(t * 0.42) * 6;
+    const y =
+      114 + sin(t * 0.72 + j) * 3 + sin(j * 3.4) * 9 + cos(t * 0.42) * 6;
     const wing = sin(t * 7 + j) * 2.5;
     c.fillStyle = "#06102ad6";
     c.beginPath();

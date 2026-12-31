@@ -1,11 +1,17 @@
-const terrainLayer = surface();
-let groundKey = "";
+const terrainCache = new Map<string, CanvasRenderingContext2D>();
 function stonework(floors: Landing[], l: number, roomNumber: number) {
   const key = `${l}/${roomNumber}/${floors.length}`;
   const [, sky, haze, rock, light] = realms[l];
-  if (key !== groundKey) {
+  let terrainLayer = terrainCache.get(key);
+  if (!terrainLayer) {
+    if (terrainCache.size >= 5) {
+      const first = terrainCache.keys().next().value!;
+      terrainLayer = terrainCache.get(first)!;
+      terrainCache.delete(first);
+    } else terrainLayer = surface();
+    terrainCache.set(key, terrainLayer);
     const r = rng(77 + roomNumber * 71 + l * 59);
-    groundKey = key;
+
     c = terrainLayer;
     c.clearRect(0, 0, 480, 270);
     for (const { x, y, w, ledge } of floors) {
@@ -35,7 +41,17 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
             a,
             b + 9,
           );
-          polygon(haze + "39", a + 2, b, a + width - 1, b, a + width * 0.6, b + 1.6, a, b + 7);
+          polygon(
+            haze + "39",
+            a + 2,
+            b,
+            a + width - 1,
+            b,
+            a + width * 0.6,
+            b + 1.6,
+            a,
+            b + 7,
+          );
           polygon(
             ink + "86",
             a + width - 1,
@@ -70,7 +86,13 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
           y + 14,
         );
       }
-      box(x, y, w, depth, wash(y, y + 40, "#050a1820", "#050a18a6", "#050a18f3"));
+      box(
+        x,
+        y,
+        w,
+        depth,
+        wash(y, y + 40, "#050a1820", "#050a18a6", "#050a18f3"),
+      );
       // Seitlicher Lichteinfall auf Bruchstein, Feuchte und raues Relief.
       const side = c.createLinearGradient(x, y, x + w, y);
       side.addColorStop(0, ink + "ef");
@@ -102,14 +124,38 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
             const d = a + sin(k * 0.34 + j) * 0.89;
             const b = y + k;
             line(d, b, d + 0.3, b + 1.8, "#5e7768", 0.4);
-            polygon(k < 5 ? "#9ea46d" : "#446858", d, b, d + r() * 5 - 2.5, b + 0.85, d, b + 2.3);
+            polygon(
+              k < 5 ? "#9ea46d" : "#446858",
+              d,
+              b,
+              d + r() * 5 - 2.5,
+              b + 0.85,
+              d,
+              b + 2.3,
+            );
           }
         }
       }
       c.globalAlpha = 0.52;
-      c.drawImage(granite, x * 0.84, y * 0.96, w * 1.14, depth * 2, x, y, w, depth);
+      c.drawImage(
+        granite,
+        x * 0.84,
+        y * 0.96,
+        w * 1.14,
+        depth * 2,
+        x,
+        y,
+        w,
+        depth,
+      );
       c.globalAlpha = 1;
-      box(x, y, w, depth, wash(y, y + 52, "#02071100", "#0207114a", "#020711f2"));
+      box(
+        x,
+        y,
+        w,
+        depth,
+        wash(y, y + 52, "#02071100", "#0207114a", "#020711f2"),
+      );
       box(x, y, w, 0.74, light);
       c.restore();
       for (let i = 0; i < w - 2; i += 1 + r() * 2) {
@@ -120,7 +166,7 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
     }
     c = ctx;
   }
-  c.drawImage(terrainLayer.canvas, 0, 0, 480, 270);
+  c.drawImage(terrainLayer.canvas, 0, 0, 480.15, 270);
   for (const { x, y, w } of floors) {
     if (l === 2) {
       const sign = Math.floor(x / 98) % 2 ? 1 : -1;
@@ -135,7 +181,8 @@ function stonework(floors: Landing[], l: number, roomNumber: number) {
         glow(x + w + 8 + sin(j * 3 + time) * 4, y - dy, 4, "#ffb2357a");
       }
     } else if ([0, 1, 4, 5, 6, 7, 10, 11, 12].includes(l)) {
-      for (let i = 7; i < w; i += 19) tuft(x + i, y, 0.75 + sin(i + x) * 0.28, light, time);
+      for (let i = 7; i < w; i += 19)
+        tuft(x + i, y, 0.75 + sin(i + x) * 0.28, light, time);
     }
   }
 }
@@ -190,11 +237,23 @@ function doorway(x: number, y: number, locked: boolean, t: number) {
 
 function spikes(x: number, y: number) {
   glow(x, y - 4, 17, "#ff45327a");
-  box(x - 12, y - 1.5, 24, 2.4, wash(y - 1.5, y + 1, "#e89979", "#382633", "#0a0a11"));
+  box(
+    x - 12,
+    y - 1.5,
+    24,
+    2.4,
+    wash(y - 1.5, y + 1, "#e89979", "#382633", "#0a0a11"),
+  );
   for (let i = -1; i <= 1; i++) {
     const a = x + i * 7;
     const side = c.createLinearGradient(a - 3.5, y, a + 3.5, y);
-    for (const [j, col] of ["#652632", "#ff6948", "#ffbc87", "#891621", "#1d111d"].entries())
+    for (const [j, col] of [
+      "#652632",
+      "#ff6948",
+      "#ffbc87",
+      "#891621",
+      "#1d111d",
+    ].entries())
       side.addColorStop(j / 4, col);
     polygon(side, a - 3.7, y, a, y - 12, a + 3.7, y);
     polygon("#53092077", a, y - 12, a + 3.4, y, a + 0.6, y - 1.4);

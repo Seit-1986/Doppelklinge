@@ -2,122 +2,89 @@
   function check(ok, msg) {
     if (!ok) throw new Error(msg);
   }
-  const tick = (count) => {
+  const tick = (count = 1) => {
     for (let i = 0; i < count; i++) {
-      update(1 / 120);
+      game.update(1 / 120);
       pressed.clear();
     }
   };
-  loadRoom(0);
-  const [a, b] = players;
-  check(!room.foes.length && !room.traps.length && a.weapon === -1, "intro");
-  loadRoom(1);
-  check(room.traps.length && b.weapon === -1, "traps first");
-  loadRoom(2);
-  a.x = 55;
-  tick(1);
-  check(a.weapon === 0 && b.weapon === 0, "swords");
-  a.x = 124;
-  a.y = room.platforms[1].y;
-  const e = room.foes[0];
-  if (e) {
-    a.x = e.x - 18;
-    a.y = e.y;
-    keys.add("KeyF");
-    tick(1);
-    keys.clear();
-    check(e.life <= 0 && particles.length >= 70, "melee burst");
-  }
-  loadRoom(8);
-  hurt(a, true);
-  tick(350);
-  check(a.dead > 0, "delay");
-  tick(15);
-  check(!a.dead && a.hp === 5 && a.x === b.x && a.vy < 0, "partner revival");
-  loadRoom(10);
-  hurt(b, true);
-  hurt(a, true);
-  tick(1);
-  check(n === 8 && a.hp === 5 && b.hp === 5, "checkpoint");
-  for (level = 0; level < 12; level++) {
-    landscape(level);
-    for (let i = 0; i < arena; i++) {
-      loadRoom(i);
-      tick(1);
-      if (room.high) {
-        let mid = room.platforms[2];
-        spawn(b, mid.x + 65, mid.y);
-        keys.add("ArrowRight");
-        pressed.add("ArrowUp");
-        tick(55);
-        pressed.add("ArrowUp");
-        tick(33);
-        keys.clear();
-        tick(210);
+  keys.clear();
+  pressed.clear();
+  for (const size of [1, 2]) {
+    start(size);
+    const g = game;
+    check(g.players.length === size, "Gruppengröße");
+    for (let b = 0; b <= 4; b++) {
+      if (b < 4) {
+        for (const p of g.players) {
+          p.x = shrine(b);
+          p.y = 204;
+        }
+        tick();
+        check(g.unlocked.includes(b + 1), "Fund");
+        for (const p of g.players) pressed.add(controls[p.id][5]);
+        tick();
         check(
-          b.ground && b.y === room.platforms[3].y,
-          "high seal jump " + level + " " + i + " " + b.x + " " + b.y,
+          g.players.every((p) => p.weapon === b + 1),
+          "Wahl",
         );
-      }
-      if (room.lock) {
-        for (let p of players) {
-          let f = room.platforms[p.id ? 3 : 1];
-          spawn(p, f.x + 18, f.y);
+        for (const s of g.seals.filter((s) => s.b === b)) {
+          const hard = s.x % span === 4800;
+          const solutions = [
+            s.order,
+            hard ? [1, 2, 3] : [0, 3],
+            hard ? [0, 0, 0, 2, 2, 3] : [0, 2, 2, 3, 3, 3],
+            hard ? [0, 5, 1, 3, 2, 4] : [0, 2, 1, 3],
+          ];
+          for (const i of solutions[b]) {
+            for (const p of g.players) {
+              p.x = runeX(s, i);
+              p.y = 204;
+            }
+            pressed.add(controls[0][4]);
+            tick();
+            g.camera = g.focus;
+            render(g);
+          }
+          check(s.open, "Siegel " + b + " " + hard + " " + s.cells);
         }
-        keys.add("KeyS");
-        tick(1);
-        check(!room.open, "single seal");
-        keys.add("ArrowDown");
-        tick(1);
+      }
+      for (const p of g.players) {
+        p.x = arenaX(b) - 85;
+        p.y = 204;
+      }
+      tick();
+      for (const p of g.players) p.x += 36;
+      tick();
+      check(g.boss?.b === b, "Arena " + b);
+      tick(160);
+      check(g.boss.turn === 1 && g.shots.length, "Muster " + b);
+      render(g);
+      for (const p of g.players) g.hurt(p, true);
+      tick();
+      check(!g.boss && g.players.every((p) => p.hp === 5), "Rückkehr");
+      for (const p of g.players) p.x = arenaX(b) - 42;
+      tick();
+      check(g.boss, "Neustart");
+      for (let j = 0; j < 6000 && g.boss; j++) {
         keys.clear();
-        check(room.open, "both seals");
-      }
-    }
-    check(room.rest && checkpoint === 15 && read().n === 15, "pre-arena save");
-    a.x = 430;
-    b.x = 456;
-    tick(1);
-    check(boss && n === 16, "enter arena");
-    tick(220);
-    render();
-    check(boss.turn === 1 && shots.length > 0, "boss pattern " + level);
-    hurt(a, true);
-    hurt(b, true);
-    tick(1);
-    check(n === 15 && !boss, "boss reset");
-    loadRoom(16);
-    muted = true;
-    for (let i = 0; i < 7200 && mode === "play" && boss; i++) {
-      keys.clear();
-      for (let p of players) {
-        let [left, right, up, down, attack] = controls[p.id];
-        if (!p.id && (b.dead || a.hp <= 2)) {
-          keys.add(down);
-          continue;
+        for (const p of g.players) {
+          const dx = g.boss.x - p.x;
+          const [left, right, up, , fire] = controls[p.id];
+          if (
+            dx * p.dir < 0 ||
+            Math.abs(dx) > (p.weapon === 1 ? 52 : b === 4 ? 290 : 180)
+          )
+            keys.add(dx > 0 ? right : left);
+          keys.add(fire);
+          if (b > 0 && b !== 3 && j % 173 === 0) pressed.add(up);
         }
-        keys.add(attack);
-        let dx = boss.x - p.x;
-        if (
-          abs(dx) > (p.weapon === 2 ? 156 : p.weapon === 1 ? 64 : 44) ||
-          dx * p.dir < 0
-        )
-          keys.add(dx > 0 ? right : left);
-        if ((p.id && i % 180 === 0) || (!p.id && level >= 3 && i % 160 === 53))
-          pressed.add(up);
+        tick();
       }
-      tick(1);
+      keys.clear();
+      check(b === 4 ? g.ended : g.wins[b], "Kampf " + b + " / " + size);
     }
-    keys.clear();
-    check(mode === "victory", "fight " + level + " " + boss?.life);
-    check(mode === "victory", "reward");
-    $("resume").click();
-    check(read().level === level && n === 0, "passage");
-    check(a.weapon === (level < 3 ? 1 : 2), "weapon progression");
-    level--;
+    frame(300);
+    check(mode === "end", "Abschluss");
   }
-  check(room.end, "epilogue");
-  a.x = 420;
-  b.x = 440;
-  tick(1);
-  check(mode === "end" && !read(), "end");
 };

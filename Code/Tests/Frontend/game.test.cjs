@@ -8,7 +8,14 @@ const read = (name) => fs.readFileSync(path.join(base, name), "utf8");
 function logic(size = 1) {
   const context = vm.createContext({ assert, size });
   const run = (source) => vm.runInContext(source, context);
-  for (const name of ["routes", "combat", "world", "game"])
+  for (const name of [
+    "routes",
+    "combat",
+    "expedition",
+    "world",
+    "frontier",
+    "game",
+  ])
     run(read("Runtime/" + name + ".js"));
   run(`const g=new Adventure(size), [a,b]=g.players;
   function tick(count=1){while(count--){g.update(1/120);pressed.clear()}}`);
@@ -275,7 +282,7 @@ test("Stahlspitzen, Schwertfund und Blitzwarnung bleiben erkennbar", () => {
   assert.ok(marks.length >= 64);
 });
 
-test("Vierzehn Siegel und acht Bosskämpfe mit echten Angriffen allein und zu zweit", () => {
+test("Acht Bestandskämpfe mit echten Angriffen allein und zu zweit", () => {
   const { run } = browser();
   run(
     "(" +
@@ -290,7 +297,7 @@ test("Phaser, Menü, Favicon, QR, Version, Tasten, freie Reise und Pause", () =>
   const { run, callbacks, nodes, marks } = browser();
   callbacks.frame(95);
   assert.ok(marks.length > 20);
-  assert.equal(nodes.get("version").textContent, "Version 1.2");
+  assert.equal(nodes.get("version").textContent, "Version 1.3");
   assert.ok(read("index.html").includes('rel="icon"'));
   assert.ok(read("../../Assets/Doppelklinge/klingen.svg").includes("<svg"));
   const down = (code) => callbacks.keydown({ code, preventDefault() {} });
@@ -320,7 +327,7 @@ test("Alte dk1-Spielstände bleiben lesbar, Fortschritt überlebt Moduswechsel",
   browser()
     .run(`localStorage.setItem('dk1',JSON.stringify({level:6,n:8,weapons:[1,2],elapsed:95}));
  $('play').click();$('resume').click();assert.equal(game.area,2);assert.equal(game.players[1].weapon,2);
- assert.equal(game.elapsed,95);assert.deepEqual(game.wins,[true,true,false,false,false,false,false,false]);
+ assert.equal(game.elapsed,95);assert.deepEqual(game.wins,[true,true,...Array(22).fill(false)]);
  assert.equal(new Adventure(1,read()).players[0].weapon,1);assert.ok(localStorage.getItem('dk1'));`);
 });
 test("Hintergrundmusik läuft über Taktgrenzen, Stummschaltung, Audio-Fallback", () => {
@@ -372,11 +379,8 @@ test("Routen ohne unüberwindbare Stufen, Biomphysik, Sprünge und Gegner", () =
  const hide=new Enemy(1,a.x+80,a.y,2);hide.phase=0;g.elapsed=1.6;g.enemyTurn(hide,0.01);assert.ok(hide.hidden);
  const hop=new Enemy(0,a.x+80,a.y,0);hop.phase=0;g.elapsed=.4;g.enemyTurn(hop,.01);assert.ok(hop.y<a.y);`);
 });
-test("Falsche Waffen, Sequenzfehler, Gedächtnis und Finale bleiben gesperrt", () => {
-  logic()(`const s=g.seals[0];a.x=runeX(s,2);pressed.add('ShiftLeft');tick();assert.equal(s.step,0);
- a.x=s.x+423;keys.add('KeyD');tick(40);keys.clear();assert.equal(a.x,s.x+424);
- activate(s,2);activate(s,2);assert.equal(s.step,0);
- const memory=g.seals[6];activate(memory,0);activate(memory,1);assert.ok(memory.wait>0);tick(150);assert.equal(memory.first,-1);
+test("Ungeöffnete Kammern und Finale bleiben gesperrt", () => {
+  logic()(`const s=g.seals[0];a.x=s.x+423;keys.add('KeyD');tick(40);keys.clear();assert.equal(a.x,s.x+424);
  g.wins=[false,true,true,true];a.x=4*span-18;keys.add('KeyD');tick(60);assert.ok(a.x<4*span);assert.equal(g.boss,null);
  assert.notEqual(new Adventure(1,g.snapshot(),4).area,4);`);
 });
@@ -411,7 +415,7 @@ test("Physik: kompletter Hin- und Rückweg über offene Wege nur mit Lauftasten 
   logic()(`g.seals.forEach(s=>s.open=true);g.wins.fill(true);
  // Isolierter Routentest: Die Kämpfe werden in scenarios.js separat durchgespielt.
  g.foes=[];g.traps=[];g.barriers=[];
- const steps=paths.flatMap((fs,i)=>fs.filter(f=>!f.ledge).map(f=>i*sector+f.x+f.w/2));
+ const steps=paths.slice(0,realmStart(8)/sector).flatMap((fs,i)=>fs.filter(f=>!f.ledge).map(f=>i*sector+f.x+f.w/2));
  for(const dir of [-1,1,-1]){
   const path=(dir<0?[...steps].reverse():steps).filter(x=>(x-a.x)*dir>0);
   for(const x of path){
@@ -421,12 +425,12 @@ test("Physik: kompletter Hin- und Rückweg über offene Wege nur mit Lauftasten 
     keys.clear();if(distance>3)keys.add(x>a.x?'KeyD':'KeyA');
     if(a.ground||a.jumps===1&&a.vy>20&&distance>44)pressed.add('KeyW');
     g.move(a,1/120);g.elapsed+=1/120;pressed.clear();
-    assert.ok(!a.dead);
+    assert.ok(!a.dead,[x,a.x,a.y,g.area,g.elapsed]);
    }
    assert.ok(abs(x-a.x)<6&&a.ground,'Landung bei '+x);
   }
  }
- assert.equal(g.lit.size,fires.length);assert.equal(g.unlocked.length,7);`);
+ assert.equal(g.lit.size,fires.filter(x=>region(x)<8).length);assert.equal(g.unlocked.length,13);`);
 });
 test("Höhenpfad heilt, benachbarte Leuchtfeuer lösen keine Aktivierungsschleife aus", () => {
   logic(
@@ -448,7 +452,7 @@ test("Umschalt auf beiden Seiten, Menü per Tastatur, alter Epilog erreicht den 
 });
 
 test("60 stationierte Gegner mit eigenen Programmen, wirksamen Affinitäten und Kampfpflicht", () => {
-  logic()(`const army=g.foes.filter(e=>e.b>=5);
+  logic()(`const army=g.foes.filter(e=>e.b>=5&&e.b<8);
     assert.equal(army.length,60);
     for(const key of [0,3])assert.equal(new Set(army.map(e=>e.profile[key])).size,60);
     for(const b of [5,6,7]) {
@@ -502,7 +506,7 @@ test("Pfützen benetzen nur am Boden, Fußabdrücke enden nach kurzer Wegstrecke
 });
 
 test("Ausholen, Folgeglieder und Erschöpfung unterscheiden schwere und schnelle Klinge", () => {
-  logic()(`assert.deepEqual(g.unlocked,[0]);assert.ok(!g.dashUnlocked);
+  logic()(`assert.deepEqual(g.unlocked,[0,7,8,9,10,11,12]);assert.ok(!g.dashUnlocked);
     assert.ok(styles[5].cost<styles[6].cost && styles[5].rest<styles[6].rest);
     for(const w of [5,6]){
       g.reset();a.weapon=w;const e=new Enemy(0,a.x+18,a.y,0);e.life=100;e.phase=-g.elapsed*2.6;g.foes=[e];
@@ -514,36 +518,16 @@ test("Ausholen, Folgeglieder und Erschöpfung unterscheiden schwere und schnelle
     }`);
 });
 
-test("Nur zweimal dieselbe Richtung nach Freischaltung bricht eine geladene Schleuse", () => {
+test("Doppelspurt benötigt Freischaltung, Leuchtfeuer und Siege bleiben erhalten", () => {
   logic()(`function tap(code){pressed.add(code);tick(3)}
-    tap('KeyD');tap('KeyD');assert.equal(a.double,false);
-    g.wins.fill(true);g.foes=[];g.barriers=[];tick(50);
-    tap('KeyD');tap('KeyA');assert.equal(a.double,false);tick(41);tap('KeyA');assert.equal(a.double,false);
-    const s=g.seals[8];a.x=s.x+423;a.weapon=5;a.y=204;
-    keys.add('KeyD');tap('KeyD');tap('KeyD');assert.ok(a.double);tick(150);assert.equal(a.x,s.x+424);
-    for(const j of s.order)activate(s,j);assert.ok(s.charge>0);tick(620);assert.equal(s.step,0);
-    for(const j of s.order)activate(s,j);keys.add('KeyS');tap('ShiftLeft');tick(125);
-    assert.ok(!s.open && a.x===s.x+424);keys.delete('KeyS');tap('KeyD');tap('KeyD');assert.ok(s.open && a.x>s.x+424);
-  `);
-});
-
-test("Höhenpfade, Hochwasser, Pendel, Schatten und persistenter Fortschritt aller neuen Gebiete", () => {
-  logic()(`for(let b=5;b<=7;b++) {
+ tap('KeyD');tap('KeyD');assert.equal(a.double,false);
+ g.wins[4]=true;tick(50);tap('KeyD');tap('KeyA');assert.equal(a.double,false);tick(41);tap('KeyA');assert.equal(a.double,false);tap('KeyA');assert.ok(a.double);
+ g.wins[4]=false;
+ for(let b=5;b<=7;b++) {
     assert.equal(available(b,g.wins),false);g.wins[b-1]=true;
     const w=new Adventure(1,g.snapshot(),b),p=w.players[0];assert.equal(w.area,b);
-    const seals=w.seals.filter(s=>s.b===b);assert.equal(seals.length,2);
-    for(const s of seals){
-      p.weapon=sealWeapon(s);
-      for(let j=0;j<4;j++) {
-        const x=runeX(s,j);const y=runeY(s,j);
-        assert.ok(paths[s.x/sector].some(f=>x>=s.x+f.x&&x<=s.x+f.x+f.w&&y===f.y));
-        p.x=x;p.y=y-12;assert.equal(w.strikeRune(p),false);
-        for(let i=0;i<100;i++)if(obstruction(s,j,i*.1)){
-          p.y=y;w.elapsed=i*.1;assert.ok(w.strikeRune(p));assert.equal(s.step,0);break;
-        }
-      }
-      s.open=true;
-    }
+    const seals=w.seals.filter(s=>s.b===b);assert.equal(seals.length,3);
+    for(const s of seals)s.open=true;
     const cp=fires.filter(x=>region(x)===b).pop();w.light(cp);
     w.boss=new Enemy(b,arenaX(b)+155,204,3);w.boss.life=0;w.encounters();
     w.hurt(p,true);w.update(.01);assert.equal(p.x,cp);
@@ -563,7 +547,7 @@ test("Tiefenkulissen, Käfer, Bloom, Körperteile, Waffen, Schild und HUD werden
       assert.ok($('hud').innerHTML.includes('Ausdauer'));
       for(const e of g.foes.filter(e=>e.b===b)) {warrior(e);e.deflect=.1;warrior(e);}
       for(const s of g.seals.filter(s=>s.b===b)) {
-        g.camera=p.x=runeX(s,1);p.y=runeY(s,1);render(g);assert.ok(hint(g).includes('Rot'));
+        g.camera=p.x=s.x+155;p.y=150;render(g);assert.ok(hint(g).includes(clues[s.task]));
       }
     }
     const e=g.foes.find(v=>v.b===5);p.x=g.camera=e.x;p.y=e.y;
@@ -587,4 +571,160 @@ test("Tiefenkulissen, Käfer, Bloom, Körperteile, Waffen, Schild und HUD werden
     run("time=1;" + src);
     assert.notDeepEqual(before, marks);
   }
+});
+
+test("Direktwahl startet jede der 24 Welten, alte Tasten, Spezial-HUD und Wetterklang", () => {
+  const { run, marks } = browser();
+  run(`settings();$('direct').click();assert.equal(localStorage.getItem('dk1.direct'),'true');
+ for(let j=0;j<24;j++){
+   $('go'+j).click();assert.equal(game.area,j);assert.equal(game.wins[j],false);
+   const p=game.players[0];p.weapon=7+j%6;p.charges[p.weapon]=3;p.stain=32;p.swing=.2;
+   p.airborne=j===10?'Schwimmen':j===11?'Fliegen':'';
+   game.elapsed=22;game.update(.01);render(game);hud(game);
+   assert.ok($('hud').innerHTML.includes(weapons[p.weapon]));assert.ok($('hud').innerHTML.includes('●●●'));
+   settings();
+ }
+ for(const name of ['rain','tide','view','hammer','chain','gust','art','bell']){const n=sounds.length;playEffect(fx,false,name);assert.ok(sounds.length>n)}
+ $('direct').click();assert.equal(freeSelection,false);`);
+  assert.ok(marks.length > 2000);
+});
+test("Nässe, Eis, Windrichtung, Sprung, Slide, Strömung und Gleiten", () => {
+  logic()(`function slide(b,t,d){const w=new Adventure(1,undefined,b,true),p=w.players[0];w.elapsed=t;p.x=realmStart(b)+3*sector+240;
+ keys.clear();keys.add('KeyS');keys.add(d===1?'KeyD':'KeyA');w.move(p,.01);assert.ok(p.slide>0&&p.dir===d);return p.slide}
+ assert.ok(slide(0,8,-1)>slide(0,8,1));assert.ok(slide(1,1,1)>slide(0,1,1));assert.ok(slide(9,1,1)>slide(0,1,1));
+ keys.clear();keys.add('KeyD');function jump(t){g.reset();g.elapsed=t;pressed.add('KeyW');for(let j=0;j<60;j++){g.move(a,1/120);pressed.clear()}return a.x}
+ assert.ok(jump(22)>jump(8));keys.clear();
+ for(const b of [10,11]){const w=new Adventure(1,undefined,b,true),p=w.players[0];keys.add('KeyW');for(let j=0;j<60;j++)w.move(p,.01);assert.ok(p.y<160&&(b===10?p.x<entry(b):p.x>entry(b)));keys.clear();keys.add('KeyS');for(let j=0;j<60;j++)w.move(p,.01);assert.ok(p.y>160);keys.clear()}
+ assert.ok(climate(9,22).snow&&climate(8,9).sand&&climate(12,22).storm);
+ `);
+});
+test("Sechs Spezialtechniken: Treffer, Ladungsverbrauch, Zug, Markierung, Reflexion und Luftstich", () => {
+  logic()(`for(let w=7;w<=12;w++){
+ g.reset();a.weapon=w;const e=new Enemy(8,a.x+21,a.y,1);e.life=200;g.foes=[e];
+ g.special(a);assert.equal(a.spin,0);
+ for(let j=0;j<3;j++)g.strike(a,e,1);assert.equal(a.charges[w],3);const hp=e.life;
+ g.shoot(a.x+20,a.y-15,-80,0,gold,5,'normal',0,e);
+ g.special(a);assert.equal(a.charges[w],0);assert.ok(a.spin>0);
+ if(w===7)assert.ok(e.mark>0&&a.thrust>0);if(w===9)assert.ok(e.stagger>1);if(w===10)assert.equal(e.x,a.x+96);if(w===12)assert.equal(g.shots[0].weapon,12);
+ for(const s of g.shots)for(let j=0;j<66&&g.project(s,.01);j++);
+ assert.ok(e.life<hp,w);
+ }
+ g.reset();a.weapon=10;keys.add('KeyW');a.ground=false;a.y=148;const foe=new Enemy(8,a.x,80,1);g.foes=[foe];pressed.add('ShiftLeft');for(let i=0;i<17;i++){g.move(a,.01);pressed.clear()}assert.ok(foe.life<foe.max);
+ keys.clear();g.reset();a.weapon=11;keys.add('ShiftLeft');g.foes=[];tick(200);assert.equal(a.charges[11],3);
+ `);
+});
+test("Alle Kammern sind lösbar, Öffnungen bleiben erhalten, Teilzustände werden zurückgesetzt", () => {
+  logic()(`assert.equal(g.seals.length,70);assert.equal(new Set(g.seals.map(s=>s.task)).size,15);
+ for(const s of g.seals){
+  g.elapsed=0;g.foes=[];g.traps=[];g.barriers=[];g.shots=[];keys.clear();
+  const pts=fixtures(s);function place(i=0,shift=0){a.x=s.x+pts[i][0]+shift;a.y=pts[i][1];a.ground=true;a.dir=1;a.vx=a.vy=0}
+  place();g.interact(a,s,false,.01);s.timer=2;g.reset();if(!s.open)assert.ok(s.timer===0&&s.step===0);
+  place();
+  switch(s.task){
+   case 'bubble':case 'flight':case 'core':case 'timed':for(let i=0;i<pts.length;i++){place(i);g.interact(a,s,true,.01)}break;
+   case 'prism':g.interact(a,s,true,.01);place(1);for(let n=0;n<3;n++)g.interact(a,s,true,.01);break;
+   case 'bell':g.interact(a,s,true,.01);g.elapsed=PI/2;g.prepare(1);g.interact(a,s,true,.01);break;
+   case 'crack':case 'hook':a.weapon=s.task==='hook'?9:8;place(0,a.weapon===9?-125:-31);a.y=204;
+    for(let n=0;n<3;n++)g.release(a);g.special(a);break;
+   case 'push':place(0,-17);a.vx=120;for(let n=0;n<180;n++){a.x++;g.interact(a,s,false,.01)}break;
+   case 'shot':a.weapon=11;a.x=s.x+110;a.y=204;for(let n=0;n<2;n++){g.release(a);const shot=g.shots.pop();for(let j=0;j<130&&g.project(shot,.01);j++);}break;
+   default:a.weapon=8;g.interact(a,s,true,1.5);
+  }
+  assert.ok(s.open,s.b+' '+s.task);
+ }
+ assert.ok(new Adventure(1,g.snapshot()).seals.every(s=>s.open));
+ `);
+});
+test("Alle Archetypen, Gefahren, Spezialräume und Bossphasen mit Rückkehr zur Seite", () => {
+  const { run, marks } = browser();
+  run(`start(1);const g=game,p=g.players[0];g.direct=true;
+ const army=g.foes.filter(e=>e.b>=8);assert.equal(new Set(army.map(e=>e.breed)).size,10);
+ for(let r=0;r<10;r++){
+  const e=army.find(e=>e.breed===r);p.x=e.x+42;p.y=e.y;e.life=e.max*.4;e.cool=.4;g.wildlife(e,p,.02);apparition(e);e.cool=0;g.wildlife(e,p,.01);
+ }
+ for(const s of g.seals){
+  p.x=g.camera=s.x+180;p.y=180;g.prepare(.1);if(g.curtain>0)render(g);g.prepare(1);render(g);s.open=true;g.prepare(1);assert.equal(g.mode,'Seite');
+ }
+ for(let b=8;b<24;b++){
+  g.reset();p.x=arenaX(b)-40;g.encounters();g.camera=arenaX(b)+240;
+  const e=g.boss;assert.equal(e.b,b);assert.equal(g.notice,tales[b][0]);
+  for(let stage=1;stage<=(b===23?3:2);stage++){
+   g.guardian(e,p,.01);assert.equal(e.stage,stage);
+   g.prepare(1);e.cool=.3;render(g);e.cool=0;g.guardian(e,p,.01);assert.ok(g.shots.length>0);assert.ok(bossHint(e));
+   if(b===9){p.x=arenaX(b)+110;p.slide=.24;g.environment(p,.01);assert.ok(!e.shield)}
+   if(b===23){if(stage===1){p.slide=.2;g.environment(p,.01)}else if(stage===2)g.strike(p,e,2,11);else{g.strike(p,e,2,11,true);g.reflect(p,600)}}
+   g.hit(e,999,8);render(g);
+  }
+  g.encounters();assert.ok(g.wins[b],b);assert.equal(g.notice,tales[b][1]);g.prepare(1);assert.equal(g.mode,'Seite');
+ }
+ g.wins.fill(true);g.ended=true;frame(500);assert.equal(mode,'end');`);
+  assert.ok(marks.length > 10000);
+});
+
+test("16 zusätzliche Arenen mit Spielereingaben bis zum Sieg", () => {
+  logic()(`g.direct=true;
+ for(let b=8;b<24;b++){
+  keys.clear();pressed.clear();g.checkpoint=arenaX(b)-85;g.reset();a.x=arenaX(b)-35;a.weapon=11;g.encounters();
+  const phases=new Set();let status='';
+  for(let n=0;n<5700&&g.boss;n++){
+    const e=g.boss;phases.add(e.stage);keys.clear();
+    const dx=e.x-a.x;const local=a.x-arenaX(b);
+    if(g.curtain<=0){
+     if(e.shield||b===23&&!e.unlocked){
+       if(!a.dash||a.dash<=0){keys.add('KeyS');keys.add(local<260?'KeyD':'KeyA')}
+     }else{
+       if(dx*a.dir<0||abs(dx)>93)keys.add(dx>0?'KeyD':'KeyA');
+       if(b===23&&e.unlocked>=3&&e.unlocked<4){
+         if(a.weapon!==12)pressed.add('KeyQ');else keys.add('ShiftLeft');
+       }else{
+        if(a.weapon!==11)pressed.add('KeyQ');
+        if(!a.windup&&a.spin<=0&&a.charges[11]>=3)pressed.add('KeyE');
+        else if(a.stamina>16||b===23&&e.unlocked===2)keys.add('ShiftLeft');
+       }
+       if(b===12&&local<150)keys.add("KeyS");
+       if(b===8&&e.cool<.55){if(g.mode!=="Seite")keys.add(a.y>125?"KeyW":"KeyS");else if(a.ground)pressed.add("KeyW")}
+       if((b===13||b===14)&&a.y>e.y+22&&(a.ground||a.vy>0&&a.jumps<2))pressed.add('KeyW');
+     }
+    }
+    status=[b,e.life,e.stage,e.unlocked,a.hp,n,a.x-arenaX(b),a.y].join(' / ');tick();
+  }
+  assert.ok(g.wins[b],status);assert.equal(phases.size,b===23?3:2);
+ }
+ `);
+});
+
+test("Atlas-Ersatz, bewegte Sockel, Geheimkammer, Duellhöhe und wiederholbare Direktwahl", () => {
+  browser()
+    .run(`ringAtlas.naturalWidth=4096;ringAtlas.naturalHeight=1200;ringAtlas.onload();assert.ok(!ringPainted);
+ ringAtlas.naturalHeight=1152;ringAtlas.onload();assert.ok(ringPainted);sky(15);sky(26);
+ settings();$('direct').click();$('go15').click();const g=game,p=g.players[0];g.wins[15]=true;
+ const tile=paths[realmStart(15)/sector].find(t=>t.ledge);assert.ok(floating(15,0,tile));
+ assert.notEqual(platformLift(15,0,tile,0),platformLift(15,0,tile,1));
+ const tower=realmStart(15)+8*sector;p.x=tower+62;p.y=paths[tower/sector].find(t=>t.x===38).y;
+ g.environment(p,.01);assert.ok(g.secrets.has(15));assert.equal(p.charges[12],3);settings();$('go15').click();
+ assert.equal(game.wins[15],false);assert.equal(game.snapshot().wins[15],true);
+ $('pause').click();$('go23').click();const r=game.players[0];r.x=arenaX(23)-34;game.encounters();game.boss.stage=3;game.prepare(1);
+ assert.equal(game.mode,'Schwebeduell');keys.add('KeyE');for(let j=0;j<40;j++)game.move(r,.01);assert.ok(r.altitude>35);
+ game.shoot(r.x,r.y-10,0,0,gold);r.inv=0;game.project(game.shots[0],.001);assert.equal(r.hp,5);game.shots[0].altitude=40;render(game);game.project(game.shots[0],.001);assert.equal(r.hp,4);`);
+});
+
+test("Vertikalwege aller 24 Kapitel vom Boden bis zum Kern mit Bewegung und Sprüngen", () => {
+  logic()(`g.direct=true;g.traps=[];g.foes=[];g.barriers=[];
+ for(const s of g.seals.filter(s=>s.task==='climb')){
+   g.checkpoint=s.x+(s.b===4?390:25);g.reset();keys.clear();pressed.clear();
+   const free=[10,11].includes(biomeKind(s.b));
+   const path=paths[s.x/sector].filter(f=>f.ledge&&f.x!==38);
+   for(const tile of path){
+    const x=s.x+tile.x+tile.w/2;
+    for(let n=0;n<600&&!(a.ground&&abs(a.y-tile.y)<1)&&!s.open;n++){
+     keys.clear();const dx=x-a.x;
+     if(abs(dx)>4)keys.add(dx>0?'KeyD':'KeyA');
+     if(free)keys.add('KeyW');else if(a.ground&&(abs(dx)<70||a.y!==204))pressed.add('KeyW');
+     g.elapsed+=1/120;g.move(a,1/120);pressed.clear();
+     if(free&&a.y<=tile.y&&tile!==path[path.length-1])break;
+    }
+   }
+   assert.ok(s.open,[s.b,a.x-s.x,a.y]);
+ }
+ `);
 });

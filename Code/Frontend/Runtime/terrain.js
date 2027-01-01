@@ -21,7 +21,16 @@ function stonework(floors, l, roomNumber) {
             const ink = "#050b1b";
             c.save();
             c.beginPath();
-            c.rect(x, y, w, depth);
+            const radius = ledge ? 6 : 11;
+            c.moveTo(x, y + radius);
+            c.quadraticCurveTo(x, y, x + radius, y);
+            c.lineTo(x + w - radius, y);
+            c.quadraticCurveTo(x + w, y, x + w, y + radius);
+            c.lineTo(x + w, y + depth - radius);
+            c.quadraticCurveTo(x + w, y + depth, x + w - radius, y + depth);
+            c.lineTo(x + radius, y + depth);
+            c.quadraticCurveTo(x, y + depth, x, y + depth - radius);
+            c.closePath();
             c.clip();
             box(x, y, w, depth, ink);
             // Unregelmäßige Schieferfacetten mit feinen hellen Bruchkanten.
@@ -46,7 +55,7 @@ function stonework(floors, l, roomNumber) {
             side.addColorStop(0.86, ink + "00");
             side.addColorStop(1, haze + "48");
             box(x, y, w, depth, side);
-            const ice = l === 6 || l === 9;
+            const ice = l === 6 || l === 9 || l === 15 || l === 23;
             const moss = [0, 1, 5, 7, 12].includes(l);
             const lip = moss ? "#799178" : ice ? "#bde7f5" : rock;
             box(x, y, w, 4.8, wash(y, y + 5, light, lip, ink));
@@ -71,7 +80,8 @@ function stonework(floors, l, roomNumber) {
             box(x, y, w, depth, wash(y, y + 52, "#02071100", "#0207114a", "#020711f2"));
             box(x, y, w, 0.74, light);
             c.restore();
-            terrace(x, y, w, light, rock, r);
+            terrace(x + 2, y, w - 4, light, rock, r);
+            lens(x + w * 0.5, y - 1, w * 0.5, 4, wash(y - 5, y + 4, light + "95", rock + "ac", sky + "a0"));
             for (let i = 0; i < w - 2; i += 1 + r() * 2) {
                 const h = r() ** 2 * (moss ? 2 : 1);
                 polygon(lip, x + i, y, x + i + 0.7, y - h, x + i + 2, y + 0.7);

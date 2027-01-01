@@ -1,4 +1,4 @@
-class Adventure extends Journey {
+class Adventure extends Frontier {
   move(p: Rider, dt: number) {
     const q = this.players[1 - p.id];
     if (p.dead) {
@@ -18,7 +18,7 @@ class Adventure extends Journey {
       }
       return;
     }
-    const [left, right, up, down, fireKey, swap] = controls[p.id];
+    const [left, right, up, down, fireKey, swap, art] = controls[p.id];
     for (const k of [
       "cool",
       "inv",
@@ -32,16 +32,51 @@ class Adventure extends Journey {
       "regen",
       "tapWindow",
       "chain",
+      "slide",
+      "spin",
+      "switchTime",
+      "bubble",
     ] as const)
       p[k] -= dt;
     const axis = Number(keys.has(right)) - Number(keys.has(left)),
-      low = keys.has(down),
-      b = region(p.x);
-    if (axis && p.dash <= 0) p.dir = axis;
+      b = region(p.x),
+      k = biomeKind(b),
+      air = climate(b, this.elapsed),
+      i = roomAt(p.x),
+      local = p.x % sector,
+      flight = air.sky && (this.boss ? this.boss.stage >= 2 : i !== 12),
+      free = air.water || flight || this.mode !== "Seite",
+      low = keys.has(down) && !free,
+      slick = air.ice || air.rain;
+    p.airborne = air.water
+      ? "Schwimmen"
+      : flight || this.mode === "Schwebeduell"
+        ? "Fliegen"
+        : this.mode !== "Seite"
+          ? "Tiefe"
+          : "";
+    if (p.airborne && !this.seen.has(p.airborne)) {
+      this.seen.add(p.airborne);
+      this.announce(p.airborne + " · mit allen Richtungstasten steuern");
+    }
+    if (p.spin <= 0.19) p.thrust = 0;
+    if (p.spin > 0 && p.weapon === 12) this.reflect(p, 128);
+    if (p.spin > 0 && p.thrust) p.dir = p.facing;
+    else if (axis && p.dash <= 0) p.dir = axis;
     if (!low && p.regen <= 0) p.stamina = Math.min(100, p.stamina + 41 * dt);
     if (p.dash <= 0) p.double = false;
     const step = pressed.has(right) ? 1 : pressed.has(left) ? -1 : 0;
-    if (step && this.dashUnlocked) {
+    p.tilt += (p.dir - p.tilt) * Math.min(1, dt * 19);
+    if (!low || !axis || axis !== p.dir) p.slideHeld = false;
+    if (low && axis && p.ground && !p.slideHeld && p.dashCD <= 0 && !p.windup) {
+      p.slideHeld = true;
+      p.slide = p.dash = 0.32 + (slick ? 0.15 : 0) + air.wind * axis * 0.0027;
+      p.dashCD = 0.66;
+      p.dir = axis;
+      p.swing = 0;
+      this.sounds.push("gust");
+    }
+    if (step && this.dashUnlocked && !low && !free) {
       if (
         step === p.lastTap &&
         p.tapWindow > 0 &&
@@ -63,8 +98,9 @@ class Adventure extends Journey {
         p.tapWindow = 0.29;
       }
     }
-    if (pressed.has(swap) && p.windup <= 0) {
-      p.queued = p.swing = p.chain = 0;
+    if (pressed.has(swap) && p.windup <= 0 && p.spin <= 0) {
+      p.switchTime = 0.34;
+      p.chargeTime = p.queued = p.swing = p.chain = 0;
       p.weapon =
         this.unlocked[
           (this.unlocked.indexOf(p.weapon) + 1) % this.unlocked.length
@@ -72,7 +108,26 @@ class Adventure extends Journey {
       this.dirty = true;
     }
     const tap = pressed.has(fireKey);
-    if (low && tap && p.dashCD <= 0 && p.stamina >= 18 && p.windup <= 0) {
+    if (p.weapon === 11 && keys.has(fireKey)) {
+      p.chargeTime += dt;
+      if (p.chargeTime >= 1.55) {
+        p.charges[11] = 3;
+        p.chargeTime = 0;
+      }
+    } else p.chargeTime = 0;
+    if (pressed.has(art)) this.special(p);
+    const seal = this.seals.find(
+      (s) => !s.open && p.x >= s.x && p.x < s.x + sector,
+    );
+    if (seal) this.interact(p, seal, tap, dt);
+    if (
+      low &&
+      tap &&
+      !(p.weapon === 10 && !p.ground) &&
+      p.dashCD <= 0 &&
+      p.stamina >= 18 &&
+      p.windup <= 0
+    ) {
       p.dash = 0.14;
       p.dashCD = 0.9;
       p.stamina -= 18;
@@ -82,11 +137,30 @@ class Adventure extends Journey {
     p.guard =
       low && p.ground && p.dash <= 0 && p.windup <= 0 && p.stamina >= 12;
     if (p.guard && pressed.has(down)) p.parry = 0.17;
-    const speed = p.guard ? 30 : p.windup > 0 ? 50 : 129;
+    const sand =
+      k === 8 &&
+      [1, 4, 7, 11].includes(i) &&
+      local > 150 &&
+      local < 320 &&
+      p.ground;
+    const speed = p.guard ? 30 : p.windup > 0 ? 60 : sand ? 54 : 129;
+    const drift =
+      this.mode !== "Seite"
+        ? 0
+        : air.water
+          ? air.wind * channel(p.y)
+          : free || axis
+            ? air.wind
+            : 0;
+    p.altitude =
+      this.mode === "Schwebeduell"
+        ? clamp(p.altitude + (keys.has(art) ? 105 : -85) * dt, 0, 45)
+        : 0;
     p.vx +=
-      (axis * speed - p.vx) * Math.min(1, dt * (p.ground && b === 1 ? 5 : 28));
-    if (pressed.has(up) && (p.grace > 0 || p.jumps < 2)) {
-      p.vy = -225;
+      (axis * speed + drift - p.vx) *
+      Math.min(1, dt * (p.ground && slick ? 5 : free ? 10 : 28));
+    if (!free && pressed.has(up) && (p.grace > 0 || p.jumps < 2)) {
+      p.vy = k === 12 && p.ground && p.y < 174 ? -288 : -238;
       p.ground = false;
       p.grace = 0;
       p.jumps++;
@@ -95,30 +169,43 @@ class Adventure extends Journey {
     if (p.windup > 0) {
       p.windup = Math.max(0, p.windup - dt);
       if (!p.windup) this.release(p);
-    } else if (!low && tap && this.strikeRune(p)) {
-      p.cool = 0.3;
-      p.queued = 0;
     } else if (readyAttack(p, tap, keys.has(fireKey), dt)) {
+      p.aim =
+        p.weapon === 10 && !p.ground
+          ? Number(keys.has(down)) - Number(keys.has(up))
+          : 0;
       this.attack(p, p.queued > 0);
     }
     if (!p.windup && p.swing > 0 && styles[p.weapon].reach.length) {
       for (const e of this.targets())
-        if (bladeContact(p, e, e.kind === 3, p.combo)) {
+        if (
+          !e.hidden &&
+          (p.aim
+            ? p.swing > swingDuration - contactDuration &&
+              !p.contacts.has(e) &&
+              abs(e.x - p.x) < 23 &&
+              (e.y - p.y) * p.aim > 0 &&
+              (e.y - p.y) * p.aim < 86
+            : bladeContact(p, e, e.kind === 3, p.combo))
+        ) {
+          p.contacts.add(e);
           const chain = styles[p.weapon].damage;
           const crit =
             p.riposte > 0 || (!e.shielding && p.combo === chain.length - 1);
-          this.hit(e, chain[p.combo], p.weapon, p.y - 11, crit);
+          this.strike(p, e, chain[p.combo], p.weapon, false, crit);
           p.riposte = 0;
         }
     }
-    const drift = b === 0 && !p.ground ? 22 * sin(this.elapsed * 1.6) : 0;
+
     let x = clamp(
       p.x +
         dt *
           (p.dash > 0
             ? p.dir *
               (p.double ? (p.dash > 0.17 || p.dash < 0.12 ? 480 : 100) : 310)
-            : p.vx + drift),
+            : p.thrust
+              ? p.facing * p.thrust
+              : p.vx),
       9,
       edge - 9,
     );
@@ -130,22 +217,8 @@ class Adventure extends Journey {
         gate.guards.some((e) => e.life > 0)
       )
         x = gate.x - 9;
-    for (const s of this.seals) {
-      if (s.open || p.x >= s.x + 438) continue;
-      if (
-        s.charge > 0 &&
-        p.double &&
-        p.dash > 0 &&
-        p.dir === 1 &&
-        x >= s.x + 424 &&
-        abs(p.y - 204) < 12
-      ) {
-        s.open = this.dirty = true;
-        this.sounds.push("seal");
-        this.burst(x, 178, blue, true);
-        this.announce("◆ Schleuse durchbrochen");
-      } else x = Math.min(x, s.x + 424);
-    }
+    for (const s of this.seals)
+      if (!s.open && p.x < s.x + 438) x = Math.min(x, s.x + 424);
     for (let j = 0; j < biomes.length; j++) {
       const border = arenaX(j) + sector;
       if (!this.wins[j] && this.boss?.b !== j) {
@@ -153,31 +226,97 @@ class Adventure extends Journey {
         else x = Math.max(x, border + 8);
       }
     }
-    if (!available(4, this.wins) && p.x < 4 * span)
-      x = Math.min(x, 4 * span - 18);
+    if (!this.chapter(4) && p.x < 4 * span) x = Math.min(x, 4 * span - 18);
     if (this.boss)
       x = clamp(x, arenaX(this.boss.b) + 8, arenaX(this.boss.b) + 472);
+    if (this.mode !== "Seite" && !this.boss && this.chamber)
+      x = clamp(x, this.chamber.x + 9, this.chamber.x + 424);
+    if (this.boss?.b === 12)
+      for (const [a, y, w, h] of roots)
+        if (
+          x > arenaX(12) + a - 6 &&
+          x < arenaX(12) + a + w + 6 &&
+          p.y > y - 4 &&
+          p.y < y + h + 4
+        )
+          x = p.x;
     const distance = abs(p.x - x);
     p.x = x;
-    const g = b === 3 ? 265 : b === 2 && !p.ground && p.vy > 0 ? 260 : 420;
-    p.vy += dt * g;
-    if (low && !p.ground) p.vy = Math.max(200, p.vy);
     const old = p.y;
-    p.y = Math.max(36, p.y + p.vy * dt);
-    p.ground = false;
-    const k = floor(x / sector);
-    for (const tile of paths[k]) {
-      const dx = x - k * sector - tile.x;
-      if (dx >= -3 && dx <= tile.w + 3 && old <= tile.y && p.y >= tile.y) {
-        if (p.vy > 108) this.sounds.push("land");
-        p.y = tile.y;
-        p.vy = 0;
-        p.ground = true;
-        p.jumps = 0;
-        p.grace = 0.09;
-        break;
+    if (free) {
+      const axisY = Number(keys.has(down)) - Number(keys.has(up));
+      const lift =
+        flight && abs(local - 209) < 48
+          ? -83
+          : air.water && p.bubble > 0 && seal?.task === "bubble"
+            ? -103
+            : air.water
+              ? -14
+              : flight
+                ? 27
+                : 0;
+      p.vy += (axisY * 137 + lift - p.vy) * Math.min(1, dt * 10);
+      let y = clamp(
+        p.y + p.vy * dt,
+        seal?.task === "climb" ? fixtures(seal)[0][1] - 22 : 55,
+        204,
+      );
+      if (this.boss?.b === 12)
+        for (const [a, v, w, h] of roots)
+          if (
+            x > arenaX(12) + a - 6 &&
+            x < arenaX(12) + a + w + 6 &&
+            y > v - 4 &&
+            y < v + h + 4
+          )
+            y = old;
+      p.y = y;
+      p.ground = false;
+      p.jumps = 0;
+    } else {
+      const g = b === 3 ? 265 : b === 2 && !p.ground && p.vy > 0 ? 260 : 420;
+      p.vy += dt * g;
+      if (k === 14 && abs(local - 210) < 36 && keys.has(up)) p.vy = -159;
+      if (low && !p.ground && !p.aim) p.vy = Math.max(200, p.vy);
+      const index = floor(x / sector),
+        tiles = paths[index];
+      const cap =
+        i === 8 || b === 4 || (this.boss && [13, 14].includes(b)) ? -418 : 36;
+      p.y = Math.max(cap, p.y + p.vy * dt);
+      p.ground = false;
+      for (const tile of tiles) {
+        if (
+          k === 14 &&
+          i === 6 &&
+          local > 172 &&
+          local < 304 &&
+          this.elapsed > (this.broken.get(b) ?? Infinity)
+        )
+          continue;
+        const dx = x - index * sector - tile.x;
+        const h = tile.y + platformLift(b, i, tile, this.elapsed);
+        if (
+          dx >= -3 &&
+          dx <= tile.w + 3 &&
+          old <= h + 0.5 &&
+          p.y >= h - 0.5 &&
+          p.vy >= 0
+        ) {
+          if (p.vy > 108) this.sounds.push("land");
+          p.y = h;
+          p.vy = 0;
+          p.ground = true;
+          p.jumps = 0;
+          p.grace = 0.09;
+          break;
+        }
       }
     }
+    this.environment(p, dt);
+    if (p.ground && p.slide > 0)
+      for (const e of this.targets())
+        if (e.breed === 0 && abs(e.x - x) < 23 && abs(e.y - p.y) < 32)
+          e.stagger = 0.9;
     if (!p.ground) p.guard = false;
     this.footprints(p, distance);
     if (p.y > 260) {
@@ -203,7 +342,7 @@ class Adventure extends Journey {
       }
     }
     if (b < 4 && abs(x - shrine(b)) < 18 && !this.unlocked.includes(b + 1)) {
-      this.unlocked.push(b + 1);
+      this.unlocked.splice(this.unlocked.indexOf(7), 0, b + 1);
       this.sounds.push("pickup");
       this.burst(x, 184, gold, true);
       this.dirty = true;
@@ -231,6 +370,11 @@ class Adventure extends Journey {
     if (!q || abs(q.x - e.x) > (e.kind === 3 ? 480 : e.profile ? 222 : 410))
       return;
     e.cool -= dt;
+    if (e.b >= 8) {
+      if (e.kind === 3) this.guardian(e, q, dt);
+      else this.wildlife(e, q, dt);
+      return;
+    }
     if (e.profile) {
       this.duel(e, q, dt);
       return;
@@ -417,11 +561,18 @@ class Adventure extends Journey {
   bossTurn(e: Enemy, q: Rider, dt: number) {
     const start = arenaX(e.b),
       rage = e.life < e.max / 2;
+    if (rage && e.stage === 1) {
+      e.stage = 2;
+      this.announce("Phase 2 · " + realms[biomes[e.b]][6]);
+      this.sounds.push("gate");
+      e.cool = 1.1;
+    }
     e.x = clamp(e.x + e.vx * dt, start + 45, start + 435);
     e.vx *= 1 - dt * 2.7;
     e.y = 204 - ([1, 3].includes(e.b) ? 16 + sin(this.elapsed * 3) * 16 : 0);
     if (e.cool > 0) return;
     e.turn++;
+    if (rage) this.shoot(q.x + q.vx * 0.25, 0, 0, 0, gold, 8, "bolt", 0, e);
     e.cool = rage ? 1.12 : 1.75;
     const dir = Math.sign(q.x - e.x) || 1,
       hue = realms[biomes[e.b]][4],
@@ -483,20 +634,54 @@ class Adventure extends Journey {
       s.kind = "normal";
     }
     if (s.kind === "wave") s.vy = cos(s.life * 7) * 70;
+    if (s.kind !== "bolt" && this.mode === "Seite")
+      s.vx += this.air.wind * dt * 0.51;
+    if (s.kind === "hammer" && (s.x < arenaX(14) + 8 || s.x > arenaX(14) + 472))
+      s.vx *= -1;
+    if (s.kind === "anvil" && abs(s.x - arenaX(14) - 405) < 10 && this.boss) {
+      this.hit(this.boss, 42, 8);
+      this.burst(s.x, s.y, gold, true);
+      return false;
+    }
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     if (s.weapon) {
+      if (s.weapon === 11 && s.shooter) {
+        const gate = this.chamber;
+        if (gate?.task === "shot") {
+          const [x, y] = fixtures(gate)[gate.step];
+          if (
+            abs(s.x - gate.x - x) < 15 &&
+            abs(s.y - y + 10) < 18 &&
+            abs(s.shooter.x - s.x) > 65
+          ) {
+            if (++gate.step === 2) this.complete(gate);
+            this.gain(s.shooter, 11);
+            this.sounds.push("bell");
+            return false;
+          }
+        }
+      }
       for (const e of this.targets()) {
         const big = e.kind === 3;
         if (
           e.life <= 0 ||
           e.hidden ||
           s.hits.has(e) ||
+          s.kind === "anvil" ||
           abs(s.x - e.x) > (e.b === 4 ? 38 : big ? 22 : 12) ||
           abs(s.y - e.y + (big ? 20 : 9)) > (e.b === 4 ? 45 : big ? 26 : 14)
         )
           continue;
-        this.hit(e, s.damage || 4, s.weapon, s.y);
+        if (s.shooter) {
+          this.strike(s.shooter, e, s.damage, s.weapon, s.special);
+          if (s.special) {
+            this.burst(e.x, e.y - 15, gold, true);
+            for (const other of this.targets())
+              if (other !== e && Math.hypot(e.x - other.x, e.y - other.y) < 90)
+                this.strike(s.shooter, other, 14, 11, true);
+          }
+        } else this.hit(e, s.damage || 4, s.weapon, s.y);
         s.hits.add(e);
         if (s.weapon !== 4) return false;
       }
@@ -504,13 +689,14 @@ class Adventure extends Journey {
       for (const p of this.players)
         if (
           !p.dead &&
+          abs(p.altitude - (s.altitude ?? 0)) < 18 &&
           abs(s.x - p.x) < s.r + 5 &&
           (s.kind === "bolt" ? s.life < 0.24 : abs(s.y - p.y + 10) < s.r + 10)
         ) {
           this.hurt(p, false, s.owner ?? this.boss ?? undefined);
           if (s.kind !== "bolt") return false;
         }
-    return s.life > 0 && s.y < 280 && s.y > -100;
+    return s.life > 0 && s.y < 280 && s.y > -530;
   }
   encounters() {
     if (this.boss) {
@@ -520,24 +706,36 @@ class Adventure extends Journey {
         this.shots = [];
         this.dirty = true;
         this.wins[b] = true;
+        if (this.replay === b) this.replay = -1;
         this.sounds.push("gate");
         this.ended = this.wins.every(Boolean);
-        this.announce(
-          b === 4
-            ? "Doppelspurt · zweimal vorwärts"
-            : b < 4 && available(4, this.wins)
-              ? "◆ Nachtchor geöffnet"
-              : realms[biomes[b]][6] + " besiegt",
-        );
+        this.story = tales[b][1];
+        this.storyTime = 4;
+        this.announce(tales[b][1]);
+        this.ttl = 4;
+        for (const p of this.players) {
+          p.y = 150;
+          p.vy = 0;
+          p.inv = 2;
+        }
       }
       return;
     }
     const b = this.area,
       x = arenaX(b);
-    if (this.wins[b] || !available(b, this.wins)) return;
+    if (
+      this.wins[b] ||
+      !this.chapter(b) ||
+      (b === 4 && this.seals.some((s) => s.b === 4 && !s.open))
+    )
+      return;
     if (
       this.players.every((p) => !p.dead && p.x >= x - 62 && p.x < x + sector)
     ) {
+      this.story = tales[b][0];
+      this.storyTime = 3.6;
+      this.announce(tales[b][0]);
+      this.ttl = 4;
       this.shots = [];
       this.boss = new Enemy(b, x + 340, 204, 3, this.players.length === 2);
       for (const p of this.players) {
@@ -551,7 +749,16 @@ class Adventure extends Journey {
     const spread = abs(
       this.players[0].x - (this.players[1] ?? this.players[0]).x,
     );
-    const target = this.boss ? 0.98 : Math.min(1, 480 / (spread + 160));
+    const ys = this.players.map((p) => p.y);
+    const high = Math.min(...ys),
+      low = Math.max(...ys);
+    this.lift +=
+      (Math.min(0, (high + low) / 2 - 146) - this.lift) * Math.min(1, dt * 9);
+    const target = Math.min(
+      1,
+      178 / (low - high + 22),
+      this.boss ? 0.98 : Math.min(1, 480 / (spread + 160)),
+    );
     this.zoom = Math.min(
       480 / (spread + 100),
       this.zoom + (target - this.zoom) * (1 - Math.exp(-7 * dt)),
@@ -566,7 +773,15 @@ class Adventure extends Journey {
       edge - half,
     );
   }
+  reset() {
+    super.restoreFire();
+    this.lift = this.storyTime = this.curtain = 0;
+    this.mode = this.nextMode = "Seite";
+    this.broken.clear();
+  }
   update(dt: number) {
+    this.storyTime -= dt;
+    if (this.prepare(dt)) return;
     this.elapsed += dt;
     this.ttl -= dt;
     this.shake = Math.max(0, this.shake - 18 * dt);
@@ -583,10 +798,6 @@ class Adventure extends Journey {
       s.vy += 235 * dt;
       return (s.t -= dt) > 0;
     });
-    for (const s of this.seals)
-      if (!s.open && s.charge > 0 && (s.charge -= dt) <= 0) s.step = 0;
-    for (const s of this.seals)
-      if (s.wait > 0 && (s.wait -= dt) <= 0) s.first = s.second = -1;
     for (const p of this.players) this.move(p, dt);
     for (const e of this.targets()) this.enemyTurn(e, dt);
     this.shots = this.shots.filter((s) => this.project(s, dt));

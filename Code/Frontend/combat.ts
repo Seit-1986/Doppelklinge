@@ -176,3 +176,19 @@ const escalation = [
   ["BRK", "BFKR"],
 ];
 const sentinel: Blueprint = ["Eidwache", "Wache", "Speer", "SDZ", 1, 2];
+styles.push(
+  { wind: 0.05, cost: 6, rest: 0.19, damage: [3, 3, 5], reach: [30, 31, 37] },
+  { wind: 0.34, cost: 25, rest: 0.74, damage: [14, 21], reach: [48, 53] },
+  { wind: 0.14, cost: 13, rest: 0.41, damage: [5, 7], reach: [86, 94] },
+  { wind: 0.115, cost: 11, rest: 0.32, damage: [5, 6, 9], reach: [61, 63, 69] },
+  { wind: 0.18, cost: 13, rest: 0.44, damage: [7, 8], reach: [] },
+  { wind: 0.09, cost: 11, rest: 0.36, damage: [3, 4], reach: [32, 35] },
+);
+const arts = [
+  "Wirbelschnitt",
+  "Erdbeben",
+  "Kettenwirbel",
+  "Durchbruch",
+  "Splitterbolzen",
+  "Spiegelböe",
+];

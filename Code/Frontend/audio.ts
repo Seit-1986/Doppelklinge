@@ -1,6 +1,14 @@
 // Kurze, nicht-musikalische Geräusche. Rauschen pro Audiokontext nur einmal erzeugen.
 const noises = new WeakMap<AudioContext, AudioBuffer>();
 type Effect =
+  | "hammer"
+  | "chain"
+  | "gust"
+  | "art"
+  | "rain"
+  | "tide"
+  | "view"
+  | "bell"
   | "blade"
   | "impact"
   | "seal"
@@ -76,6 +84,33 @@ function playEffect(
     source.stop(t + duration);
   }
   switch (event) {
+    case "hammer":
+      layer(135, 33, 0.52, 0.32);
+      layer(490, 76, 0.32, 0.5, true);
+      break;
+    case "chain":
+      layer(2800, 4700, 0.35, 0.3, true);
+      layer(1160, 810, 0.25, 0.04);
+      break;
+    case "gust":
+      layer(700, 150, 0.95, 0.32, true);
+      break;
+    case "rain":
+      layer(3000, 2160, 0.95, 0.16, true);
+      break;
+    case "tide":
+      layer(290, 880, 0.88, 0.25, true);
+      break;
+    case "view":
+      layer(132, 622, 0.6, 0.06);
+      break;
+    case "art":
+      layer(900, 70, 0.85, 0.3, true);
+      layer(88, 620, 0.55, 0.09);
+      break;
+    case "bell":
+      layer(764, 760, 0.89, 0.13);
+      break;
     case "blade":
       layer(4100, 240, 0.19, 0.45, true);
       layer(1030, 550, 0.12, 0.034);

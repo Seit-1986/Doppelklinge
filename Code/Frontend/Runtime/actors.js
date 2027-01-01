@@ -24,7 +24,18 @@ function hero(p, s = 1, title = false) {
     }
     c.save();
     c.translate(x, y);
-    c.scale((p.swing > 0 ? p.facing : p.dir) * s, s);
+    const facing = title ? p.dir : p.swing > 0 ? p.facing : p.tilt;
+    c.scale((facing < 0 ? -1 : 1) * (0.48 + 0.52 * abs(facing)) * s, s);
+    const sliding = clamp(p.slide * 10, 0, 1);
+    c.scale(1 + sliding * 0.34, 1 - sliding * 0.5);
+    if (p.airborne === "Schwimmen") {
+        c.translate(-9, -7);
+        c.rotate(1.02 + 0.14 * cos(time * 6));
+    }
+    if (p.airborne === "Fliegen") {
+        plumes(-3, -16, 0.75, accent);
+        c.rotate(0.29 + 0.11 * sin(time * 6));
+    }
     if (p.inv > 0 && sin(time * 32) > 0)
         c.globalAlpha = 0.65;
     if (p.ground) {
@@ -35,7 +46,15 @@ function hero(p, s = 1, title = false) {
     }
     const walk = abs(p.vx) > 9;
     const stride = time * 15 + id;
-    const step = p.ground ? (walk ? sin(stride) * 3.6 : 1.6) : 2.8;
+    const step = p.airborne === "Schwimmen"
+        ? 3 * cos(time * 11)
+        : p.slide > 0
+            ? 6
+            : p.ground
+                ? walk
+                    ? sin(stride) * 3.6
+                    : 1.6
+                : 2.8;
     const rise = p.ground
         ? walk
             ? 0.8 * cos(stride * 2)
@@ -60,11 +79,14 @@ function hero(p, s = 1, title = false) {
         line(knee + 0.8, bend, dx + 0.65, dy - 1, glint, 0.29);
         polygon(ink, dx - 1.35, dy, dx - 1, dy - 1.9, dx + 1, dy - 1.7, dx + 2.9, dy - 0.8, dx + 2.8, dy);
         line(dx + 0.8, dy - 1.4, dx + 2.7, dy - 0.8, "#bca988", 0.38);
+        if (p.stain > 0)
+            line(dx - 0.8, dy - 0.55, dx + 2.35, dy - 0.55, "#da1736", 0.95);
         disc(knee, bend, 1.58, ink);
         disc(knee + 0.1, bend, 1.28, leg);
         line(knee - 0.7, bend, knee + 1.1, bend - 0.54, "#d7e8eb", 0.42);
     }
     c.translate(0, rise);
+    c.rotate(-sliding * 0.46);
     c.rotate(cutting ? 0.09 * bladePose(p.swing).trail : walk ? 0.055 : 0);
     // Schwerer Mantel mit bewegtem Saum, Falten und schmaler Goldborte.
     const wind = time * (walk ? 8 : 3.2) + id;
@@ -121,12 +143,21 @@ function hero(p, s = 1, title = false) {
         const h = -20 + sin(wind + d) * 2 + d * 2;
         polygon(d ? cloth : accent, -1, -18, -3, -19.7, end - 2, h, end - 8, h + 2, end - 1, h + 1);
     }
+    // Tiefer Kapuzenrand mit einem Lichtsaum vor dem Visier.
+    lens(-0.7, -22, 7.3, 6.65, wash(-29, -16, glint, cloth, ink));
+    lens(0.65, -21, 6.4, 5.5, ink);
     polygon(ink, -6, -17, -4, -24, -1, -27, 3, -26, 5, -23, 3, -18);
     polygon(steel, -6, -17, -4, -24, -1, -27, 3, -26, 4, -24, 0, -23, -2, -19);
     polygon("#090c13", -5, -18, -1, -26, 3, -25, 0, -23, -2, -19);
     line(-4, -24, -1, -27, "#c1d9e8", 0.36);
     line(-1, -27, 3, -26, glint, 0.33);
     polygon("#020306", -1, -21, 4.7, -23, 3, -18, 1, -17, -2, -19);
+    c.beginPath();
+    c.moveTo(-5.3, -20);
+    c.quadraticCurveTo(-0.5, -29, 5.1, -23.9);
+    c.strokeStyle = accent;
+    c.lineWidth = 0.77;
+    c.stroke();
     glow(2, -22, 4, accent + "bd");
     line(0.2, -21.6, 4, -22.55, accent, 0.71);
     disc(2, -22, 0.38, glint);
@@ -150,6 +181,8 @@ function hero(p, s = 1, title = false) {
         polygon(wash(b, b + 3, "#d8e6e5", "#161c27", "#192633"), -5, b + 2, -3.8, b, -1.6, b, 0, b + 2.5, -3, b + 3.1);
         line(-5, b + 2, -3, b + 3.1, j === 2 ? gold : ink, 0.35);
     }
+    pearl(-3.2, -16, 2.95, "#6a96ac");
+    ring(-3.2, -16, 2.82, accent, 0.46);
     disc(grip, gripY, 1.4, ink);
     disc(grip, gripY - 0.2, 1.1, "#81919e");
     if (p.guard) {
@@ -168,7 +201,11 @@ function hero(p, s = 1, title = false) {
             glow(1, 0, 14, gold + "c0");
             c.rotate(-draw * (p.weapon === 6 ? 2.45 : 1.26));
         }
-        if (p.weapon === 3 || p.weapon === 4) {
+        if (p.switchTime > 0)
+            c.rotate(p.switchTime * 18.48);
+        if (p.weapon >= 7)
+            relic(p, angle, trail);
+        else if (p.weapon === 3 || p.weapon === 4) {
             const color = realms[biomes[p.weapon - 1]][4];
             const pull = clamp(p.swing / 0.19, 0, 1);
             glow(8, 0, 9 + 10 * pull, color + "88");

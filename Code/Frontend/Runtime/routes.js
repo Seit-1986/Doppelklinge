@@ -81,6 +81,158 @@ realms[13] = [
     "Totenstille",
     "Syr · Grabeslicht",
 ];
+// Zwei verbundene Ringe: Die zweite Reise zeigt die Nachtseite jedes Bioms.
+const frontier = [
+    [
+        "Dünenstadt",
+        "#351730",
+        "#f9a058",
+        "#944539",
+        "#fff3ad",
+        "Sandsturm",
+        "Wüsten-Koloss",
+    ],
+    [
+        "Frostsee",
+        "#162c56",
+        "#70b8ea",
+        "#35659a",
+        "#ccffff",
+        "Schneegestöber",
+        "Frostweberin",
+    ],
+    [
+        "Riff der Lichter",
+        "#021337",
+        "#14a6aa",
+        "#064577",
+        "#7ffff4",
+        "Strömung",
+        "Tiefen-Leviathan",
+    ],
+    [
+        "Wolkenschloss",
+        "#292562",
+        "#ffae96",
+        "#6456ae",
+        "#fff4cc",
+        "Aufwind",
+        "Wolken-Drachenfürst",
+    ],
+    [
+        "Lichtwald",
+        "#082030",
+        "#88ca78",
+        "#1c564a",
+        "#d2ff88",
+        "Sporenregen",
+        "Wurzel-Hirte",
+    ],
+    [
+        "Glockenturm",
+        "#13172c",
+        "#bd886f",
+        "#45405f",
+        "#ffe49a",
+        "Pendel",
+        "Uhrwerk-Architekt",
+    ],
+    [
+        "Obsidian-Schmiede",
+        "#210b2c",
+        "#ed4025",
+        "#582036",
+        "#ffcf59",
+        "Hitzestrom",
+        "Schmiede-Mutter",
+    ],
+    [
+        "Kristall-Kathedrale",
+        "#201040",
+        "#e37acc",
+        "#57378c",
+        "#acfaff",
+        "Lichtbruch",
+        "Prismenfalter",
+    ],
+    [
+        "Salzruinen",
+        "#321b3d",
+        "#d17f80",
+        "#7e414b",
+        "#ffe5bb",
+        "Salzwind",
+        "Skarabäus der Nacht",
+    ],
+    [
+        "Polarbruch",
+        "#121438",
+        "#5082bb",
+        "#32467a",
+        "#a7fff5",
+        "Eiswind",
+        "Nordlicht-Wolf",
+    ],
+    [
+        "Abgrundgarten",
+        "#070d33",
+        "#505bc6",
+        "#161752",
+        "#9cfaff",
+        "Sog",
+        "Qualle Nox",
+    ],
+    [
+        "Donnerinseln",
+        "#171438",
+        "#797cbd",
+        "#373059",
+        "#fff678",
+        "Gewitter",
+        "Blitzrochen",
+    ],
+    [
+        "Pilz-Tiefengarten",
+        "#121138",
+        "#34967c",
+        "#263864",
+        "#ff9be2",
+        "Sporen",
+        "Myzelkönigin",
+    ],
+    [
+        "Versunkene Turmuhr",
+        "#0a1c30",
+        "#428e95",
+        "#265461",
+        "#ffcf8a",
+        "Uhrschlag",
+        "Zeitdieb",
+    ],
+    [
+        "Vulkangrotte",
+        "#230e1d",
+        "#a54020",
+        "#52263b",
+        "#ff9761",
+        "Glut",
+        "Aschephönix",
+    ],
+    [
+        "Spiegelhalle",
+        "#110933",
+        "#a45fc8",
+        "#2e2566",
+        "#ffceef",
+        "Spiegellicht",
+        "Spiegel-Souverän",
+    ],
+];
+for (const row of frontier) {
+    biomes.push(realms.length);
+    realms.push(row);
+}
+const biomeKind = (b) => (b < 8 ? b : 8 + ((b - 8) % 8));
 const weapons = [
     "Schwert",
     "Dornspieß",
@@ -89,8 +241,14 @@ const weapons = [
     "Mondstern",
     "Schattendolche",
     "Grabklinge",
+    "Doppelklingen",
+    "Kriegshammer",
+    "Kettenpeitsche",
+    "Kristallspeer",
+    "Runen-Armbrust",
+    "Geisterfächer",
 ];
-const sector = 480, span = 14 * sector, oldEdge = 4 * span + 2 * sector, edge = oldEdge + 3 * span;
+const sector = 480, span = 14 * sector, oldEdge = 4 * span + 2 * sector, edge = oldEdge + (biomes.length - 5) * span;
 const realmStart = (b) => (b < 5 ? b * span : oldEdge + (b - 5) * span);
 function available(b, wins = []) {
     return (b < 4 ||
@@ -99,7 +257,7 @@ function available(b, wins = []) {
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
 const region = (x) => x < oldEdge
     ? clamp(floor(x / span), 0, 4)
-    : Math.min(7, 5 + floor((x - oldEdge) / span));
+    : Math.min(biomes.length - 1, 5 + floor((x - oldEdge) / span));
 const entry = (b) => realmStart(b) + (b === 0 ? 3 * sector + 90 : b === 4 ? 390 : 36);
 const arenaX = (b) => realmStart(b) + (b === 4 ? 1 : 13) * sector;
 const shrine = (b) => b * span + 3 * sector + 300;
@@ -115,21 +273,57 @@ const contours = [
     [0, -38, -4, -30, 0],
 ];
 function route(b, i) {
-    if (b >= 5 && (i === 5 || i === 10)) {
-        const base = [{ x: 0, w: sector, y: 204 }];
-        const balconies = [];
-        for (let j = 0; j < 4; j++)
-            if (switchHeight(b, i, j) < 204)
-                balconies.push({
-                    x: 60 + j * 86,
-                    y: switchHeight(b, i, j),
-                    w: 56,
-                    ledge: true,
-                });
-        return [...balconies, ...base];
+    const flat = { x: 0, w: sector, y: 204 };
+    if (i === 8 || (b === 4 && i === 0) || (i === 13 && [13, 14].includes(b))) {
+        const high = biomeKind(b) === 13 ? 10 : b === 14 ? 7 : 5;
+        const rhythm = [
+            [0, 1, 2, 1, 0],
+            [1, 0, 1, 2, 1],
+            [2, 1, 0, 1, 2],
+            [0, 1, 1, 2, 1],
+        ][b % 4];
+        const levels = Array.from({ length: high }, (_, n) => ({
+            x: 100 + rhythm[n % 5] * 85,
+            y: 152 - n * 52,
+            w: 100,
+            ledge: true,
+        }));
+        return [
+            ...levels,
+            { x: 38, y: levels[high - 1].y + 18, w: 65, ledge: true },
+            flat,
+        ];
     }
-    if (b === 4 || [3, 5, 10, 12, 13].includes(i))
-        return [{ x: 0, w: sector, y: 204 }];
+    if (i === 13 && biomeKind(b) === 11)
+        return [
+            ...[56, 198, 354].map((x, j) => ({
+                x,
+                y: 153 - (j % 2) * 52,
+                w: 99,
+                ledge: true,
+            })),
+            flat,
+        ];
+    if (i === 5 || i === 10)
+        return [
+            { x: 98, y: 151, w: 84, ledge: true },
+            { x: 235, y: 99, w: 95, ledge: true },
+            flat,
+        ];
+    if (b === 4 || [3, 12, 13].includes(i))
+        return [flat];
+    if (biomeKind(b) === 10)
+        return [flat];
+    if (biomeKind(b) === 11)
+        return [
+            ...Array.from({ length: 4 }, (_, j) => ({
+                x: j * 126,
+                y: 175 + 25 * cos(j + i),
+                w: 88,
+                ledge: true,
+            })),
+            flat,
+        ];
     const contour = contours[(i + b * 3) % contours.length];
     // Lange Regenrinnen, Zwillingspfeiler und versetzte Felsnadeln.
     const widths = [
@@ -173,108 +367,11 @@ for (let b = 0; b < 4; b++)
     for (const i of [0, 3, 6, 9, 12])
         fires.push(b * span + i * sector + (i === 12 ? 395 : i === 3 ? 90 : 36));
 fires.push(4 * span + 390);
-for (let b = 5; b <= 7; b++)
+for (let b = 5; b < biomes.length; b++)
     for (const i of [0, 3, 6, 9, 12])
         fires.push(realmStart(b) + i * sector + (i === 12 ? 395 : 36));
-function switchHeight(b, room, j) {
-    return [204, 152, 204, 108][(b + j + (room === 10 ? 1 : 0)) % 4];
-}
-function puzzles() {
-    return Array.from({ length: 14 }, (_, id) => {
-        const b = floor(id / 2) + Number(id >= 8), hard = id % 2;
-        const order = b >= 5
-            ? [
-                [1, 0, 2, 3],
-                [3, 0, 2, 1, 3],
-                [2, 0, 3, 1],
-                [1, 2, 0, 3, 2],
-                [3, 1, 0, 2],
-                [2, 3, 0, 2, 1, 3],
-            ][id - 8]
-            : b === 3
-                ? hard
-                    ? [2, 1, 0, 1, 0, 2]
-                    : [0, 1, 0, 1]
-                : hard
-                    ? [1, 3, 0, 2, 3, 1]
-                    : [2, 0, 3, 1];
-        const cells = b === 1
-            ? hard
-                ? [0, 1, 0, 1]
-                : [0, 0, 0, 0]
-            : b === 2
-                ? hard
-                    ? [1, 3, 2, 1]
-                    : [3, 1, 2, 3]
-                : Array(b === 3 ? order.length : 4).fill(0);
-        return {
-            b,
-            charge: 0,
-            x: realmStart(b) + (hard ? 10 : 5) * sector,
-            order,
-            cells,
-            step: 0,
-            first: -1,
-            second: -1,
-            wait: 0,
-            open: false,
-        };
-    });
-}
-const runeX = (s, i) => s.x + 88 + (s.b >= 5 ? i * 86 : (i * 286) / (s.cells.length - 1));
-const runeY = (s, i) => s.b >= 5 ? switchHeight(s.b, (s.x - realmStart(s.b)) / sector, i) : 204;
-const sealWeapon = (s) => (s.b < 4 ? s.b + 1 : s.b === 6 ? 6 : 5);
-function activate(s, i) {
-    if (s.open || s.wait > 0)
-        return;
-    const cells = s.cells;
-    if (s.b >= 5) {
-        if (s.charge > 0)
-            return;
-        s.step = s.order[s.step] === i ? s.step + 1 : 0;
-        if (s.step === s.order.length)
-            s.charge = s.b === 7 ? 3.6 : 5;
-        return;
-    }
-    switch (s.b) {
-        case 0: // Die Blüten spielen eine Folge vor.
-            s.step = s.order[s.step] === i ? s.step + 1 : 0;
-            s.open = s.step === s.order.length;
-            break;
-        case 1: // Nachbarlaternen kippen mit.
-            for (let j = Math.max(0, i - 1); j <= Math.min(i + 1, 3); j++)
-                cells[j] ^= 1;
-            s.open = cells.every(Boolean);
-            break;
-        case 2: // Zwei Zahnräder greifen ineinander.
-            cells[i] = (cells[i] + 1) % 4;
-            if (i < 3)
-                cells[i + 1] = (cells[i + 1] + 3) % 4;
-            s.open = cells.every((v) => v === 0);
-            break;
-        case 3:
-            if (cells[i] || s.first === i)
-                return;
-            if (s.first < 0)
-                s.first = i;
-            else if (s.order[i] === s.order[s.first]) {
-                cells[i] = cells[s.first] = 1;
-                s.first = -1;
-                s.open = cells.every(Boolean);
-            }
-            else {
-                s.second = i;
-                s.wait = 1.2;
-            }
-    }
-}
-// Umgebung und Kollision verwenden dieselbe Zeitbasis, auch nach einer Pause.
-function obstruction(s, i, t) {
-    if (s.b === 5 && runeY(s, i) === 204 && sin(t * 2) > 0.1)
-        return "Hochwasser";
-    if (s.b === 6 && abs(1.5 + 1.6 * sin(t * 1.63) - i) < 0.4)
-        return "Pendel";
-    if (s.b === 7 && floor(t * 1.42) % 4 === i)
-        return "Schatten";
-    return "";
-}
+for (let b = 0; b < biomes.length; b++)
+    if (b !== 4)
+        for (const i of [5, 8, 10])
+            fires.push(realmStart(b) + i * sector + 25);
+const roomAt = (x) => floor((x - realmStart(region(x))) / sector);

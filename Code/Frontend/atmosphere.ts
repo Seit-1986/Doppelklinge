@@ -16,7 +16,7 @@ function mistLayer() {
 }
 const mist = mistLayer();
 function weather(l: number, t: number) {
-  const rain = l === 1 || l === 7;
+  const rain = l === 7;
   const snow = l === 6;
   const ash = l === 12 || l === 8 || l === 2;
   const wind = l === 7 ? 78 : rain ? 43 : l === 0 ? 21 : 7;

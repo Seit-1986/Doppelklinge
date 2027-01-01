@@ -1,4 +1,4 @@
-const version = "1.2";
+const version = "1.3";
 declare const Phaser: {
   Core: {
     TimeStep: new (
@@ -8,6 +8,7 @@ declare const Phaser: {
   };
 };
 const $ = (id: string) => document.getElementById(id)!;
+let freeSelection = false;
 let muted = false,
   fx: AudioContext | undefined,
   score: Score | undefined;
@@ -49,15 +50,25 @@ function toggle() {
   playEffect(fx, muted, "enable");
 }
 try {
+  freeSelection = localStorage.getItem("dk1.direct") === "true";
   const saved = JSON.parse(localStorage.getItem("dk1.keys") || "null");
   if (
     saved?.length === 2 &&
     saved.every(
       (row: string[]) =>
-        row.length === 6 && row.every((k) => /^[A-Za-z0-9]+$/.test(k)),
+        [6, 7].includes(row.length) &&
+        row.every((k) => /^[A-Za-z0-9]+$/.test(k)),
     )
-  )
+  ) {
     controls = saved;
+    for (const [id, row] of controls.entries())
+      if (row.length === 6)
+        row.push(
+          [defaults[id][6], "KeyE", "KeyL", "Space", "KeyF", "KeyR"].find(
+            (k) => !controls.flat().includes(k),
+          ) ?? "KeyX",
+        );
+  }
   applyMute(localStorage.getItem("dk1.muted") === "true");
 } catch {
   applyMute(false);
@@ -140,10 +151,18 @@ function settings() {
   const levels = biomes
     .map(
       (l, i) =>
-        `<button id="go${i}" style="--tint:${realms[l][4]}" ${!available(i, data?.wins) ? "disabled" : ""}>${data?.wins[i] ? "◆ " : ""}${realms[l][0]}</button>`,
+        `<button id="go${i}" style="--tint:${realms[l][4]}" ${!freeSelection && !available(i, data?.wins) ? "disabled" : ""}>${data?.wins[i] ? "◆ " : ""}${realms[l][0]}</button>`,
     )
     .join("");
-  const row = ["Links", "Rechts", "Doppelsprung", "Schild", "Angriff", "Waffe"]
+  const row = [
+    "Links",
+    "Rechts",
+    "Doppelsprung",
+    "Schild",
+    "Angriff",
+    "Waffe",
+    "Spezial",
+  ]
     .map(
       (action, i) =>
         `<span>${action}</span><button id="k0${i}">${keyName(controls[0][i])}</button><button id="k1${i}">${keyName(controls[1][i])}</button>`,
@@ -152,7 +171,7 @@ function settings() {
   panel(
     game ? "pause" : "help",
     heading,
-    `<div class="settings"><div class="bindings"><small>Tasten</small><b>Glut</b><i>Frost</i>${row}</div><div class="levels"><small>Biom wählen</small>${levels}</div></div><small>Schild halten: Block · kurz vor Treffer: Parade · Schild + Angriff: Spurt<br>Angriff wiederholen: Kombo · ab Nachtchor-Sieg: zweimal vorwärts für Doppelspurt</small>`,
+    `<div class="settings"><div class="bindings"><small>Tasten</small><b>Glut</b><i>Frost</i>${row}</div><div class="levels"><button id="direct" aria-pressed="${freeSelection}">Alle Level direkt wählen · ${freeSelection ? "An" : "Aus"}</button>${levels}</div></div><small>Slide: unten + Richtung · Block: unten · Parade: kurz vor Treffer · Spurt: unten + Angriff<br>Neue Waffen: 3 Treffer → Spezial · Armbrust auch durch Halten · Doppelspurt ab Nachtchor</small>`,
     game ? "Weiter" : "Zurück",
     resume,
     '<button id="default">Standardtasten</button>' +
@@ -161,7 +180,7 @@ function settings() {
         : `<button id="party">${count === 1 ? "Einzelspieler" : "Zweispieler"} ⇄</button>`),
   );
   for (let id = 0; id < 2; id++)
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       const button = $("k" + id + i);
       button.onclick = () => {
         if (binding)
@@ -172,6 +191,11 @@ function settings() {
         button.textContent = "Taste …";
       };
     }
+  $("direct").onclick = () => {
+    freeSelection = !freeSelection;
+    store("direct", freeSelection);
+    settings();
+  };
   $("default").onclick = () => {
     controls = defaults.map((row) => row.slice());
     store("keys", controls);
@@ -179,7 +203,7 @@ function settings() {
   };
   for (let b = 0; b < biomes.length; b++)
     $("go" + b).onclick = () => {
-      if (available(b, data?.wins)) start(count, data, b);
+      if (freeSelection || available(b, data?.wins)) start(count, data, b);
     };
   if (game) {
     $("retry").onclick = () => {
@@ -199,7 +223,18 @@ function start(size: number, data?: Progress, travel?: number) {
     score ??= new Score(fx);
   }
   count = size;
-  game = new Adventure(count, data, travel);
+  game = new Adventure(
+    count,
+    data,
+    travel,
+    travel === undefined ? data?.direct : freeSelection,
+  );
+  if (travel !== undefined && freeSelection) {
+    if (game.wins[travel]) game.replay = travel;
+    game.wins[travel] = false;
+    for (const s of game.seals) if (s.b === travel) s.open = false;
+    for (const e of game.foes) if (e.b === travel) e.life = e.max;
+  }
   $("menu").hidden = true;
   $("hud").hidden = false;
   $("pause").hidden = false;
@@ -278,7 +313,7 @@ addEventListener("blur", () => {
 function hud(g: Adventure) {
   const badges = g.players.map(
     (p) =>
-      `<${p.id ? "i" : "b"}><strong>${p.dead ? Math.ceil(p.dead) + " s" : "♥".repeat(p.hp) + "♡".repeat(g.health - p.hp)}</strong><div class="energy" style="--power:${Math.floor(p.stamina)}%" aria-label="Ausdauer"></div>${weapons[p.weapon]}${p.chain > 0 ? " · " + (p.combo + 1) + "/" + styles[p.weapon].damage.length : ""} <kbd>${keyName(controls[p.id][5])}</kbd></${p.id ? "i" : "b"}>`,
+      `<${p.id ? "i" : "b"}><strong>${p.dead ? Math.ceil(p.dead) + " s" : "♥".repeat(p.hp) + "♡".repeat(g.health - p.hp)}</strong><div class="energy" style="--power:${Math.floor(p.stamina)}%" aria-label="Ausdauer"></div>${weapons[p.weapon]} <kbd>${keyName(controls[p.id][5])}</kbd><br>${p.weapon >= 7 ? `${"●".repeat(p.charges[p.weapon])}${"○".repeat(3 - p.charges[p.weapon])} ${arts[p.weapon - 7]} <kbd>${keyName(controls[p.id][6])}</kbd>${p.chargeTime > 0 ? " " + Math.floor((100 * p.chargeTime) / 1.55) + "%" : ""}` : p.chain > 0 ? "Kombo " + (p.combo + 1) + "/" + styles[p.weapon].damage.length : "Waffe wechseln"}</${p.id ? "i" : "b"}>`,
   );
   const l = biomes[g.area],
     progress = floor(
@@ -287,7 +322,7 @@ function hud(g: Adventure) {
     );
   const html =
     badges[0] +
-    `<span>${realms[l][g.boss ? 6 : 0]}<em style="--at:${progress}%;--tint:${realms[l][4]}"></em>${g.wins.map((v) => (v ? "◆" : "◇")).join(" ")}</span>` +
+    `<span>${realms[l][g.boss ? 6 : 0]}<em style="--at:${progress}%;--tint:${realms[l][4]}"></em>${g.area + 1} / ${biomes.length} · ${g.air.name} ${g.air.wind > 0 ? "→" : "←"}</span>` +
     (badges[1] ?? "");
   if (previous !== html) {
     $("hud").innerHTML = html;
@@ -318,7 +353,7 @@ function frame(now: number) {
       panel(
         "end",
         "Doppel Klinge",
-        "<p>Acht Reiche befreit · Das Grabeslicht ist erloschen.</p>",
+        `<p>${g.notice}<br>Alle ${biomes.length} Reiche befreit.</p>`,
         "Hauptmenü",
         () => location.reload(),
       );

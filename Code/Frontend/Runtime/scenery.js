@@ -288,6 +288,15 @@ deepPanorama.onload = () => {
     }
 };
 deepPanorama.src = "../../Assets/Doppelklinge/Tiefenreiche.webp";
+const ringAtlas = document.createElement("img");
+let ringPainted = false;
+ringAtlas.onload = () => {
+    if (ringAtlas.naturalWidth === 4096 && ringAtlas.naturalHeight === 1152) {
+        ringPainted = true;
+        view = "";
+    }
+};
+ringAtlas.src = "../../Assets/Splitterreiche/Ferne.webp";
 function landscape(l, title = false) {
     const step = title ? 0 : 8;
     view = title ? "title" : String(l);
@@ -298,7 +307,12 @@ function landscape(l, title = false) {
     const ink = "#050c1b";
     const mx = title ? 92 : 80 + ((l * 79 + step * 21) % 304);
     const my = title ? 111 : 83 + 17 * sin(step + l);
-    if (l >= 10 ? deepPainted : painted) {
+    if (l >= 14 && ringPainted) {
+        const n = (l - 14) % 8;
+        c.drawImage(ringAtlas, (n % 4) * 1024 + 4, floor(n / 4) * 576 + 3, 1016, 570, 0, 0, 480, 270);
+        box(0, 0, 480, 270, wash(0, 270, sky + (l >= 22 ? "96" : "44"), haze + "22", rock + "86", ink));
+    }
+    else if (l < 14 && (l >= 10 ? deepPainted : painted)) {
         const index = biomes.indexOf(l) % 4;
         c.drawImage(l >= 10 ? deepPanorama : panorama, (index % 2) * 1536 + 8, floor(index / 2) * 864 + 4, 1520, 855, 0, 0, 480, 270);
         box(0, 0, 480, 270, wash(0, 252, sky + "6f", rock + "17", haze + "24", ink + "ef"));

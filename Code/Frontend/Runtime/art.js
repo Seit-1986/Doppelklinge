@@ -3,8 +3,10 @@ function label(msg, x, y, color = gold) {
     c.font = "600 7.5px system-ui, sans-serif";
     c.textAlign = "center";
     const w = c.measureText(msg).width / 2 + 8;
-    polygon("#040a20e6", x - w - 5, y - 3, x - w, y - 10, x + w, y - 10, x + w + 5, y - 3, x + w, y + 4, x - w, y + 4);
-    line(x - w, y + 4, x + w, y + 4, color + "75", 0.5);
+    c.save();
+    c.lineCap = "round";
+    line(x - w, y - 3, x + w, y - 3, "#060d29ef", 15);
+    c.restore();
     c.fillStyle = color;
     c.fillText(msg, x, y);
 }
@@ -14,12 +16,17 @@ function sky(l, title = false, offset = 0) {
     if (title)
         c.drawImage(backdrop.canvas, 0, 0, 480, 270);
     else {
+        c.save();
+        c.filter = "blur(3px)";
         c.drawImage(backdrop.canvas, -29 + 28 * cos(offset / 600), -9, 538, 302);
+        c.restore();
         const [, night, air, stone, light] = realms[l];
         // Mehrere unabhängig wandernde Kulissen: Hallen, Hängegärten und Fernlichter.
         if (l === 0 || l === 1)
             cascade(440 - ((offset * 0.125) % 400), 81, 27, time);
-        if (l >= 11)
+        if (l >= 14)
+            vista(l, offset);
+        else if (l >= 11)
             ruins(l, offset);
         else
             for (const z of [0.19, 0.43]) {
@@ -109,6 +116,8 @@ function titleScene() {
     box(0, 198, 480, 72, wash(198, 270, "#02041600", "#040717ad", "#030711f4"));
 }
 function monster(e, g) {
+    if (e.b >= 8)
+        return apparition(e);
     if (e.profile)
         return warrior(e);
     const big = e.kind === 3, l = biomes[e.b], rim = realms[l][4];
@@ -173,83 +182,37 @@ function monster(e, g) {
     if (big && e.cool < 0.43)
         label("!", e.x, e.y - (e.b === 4 ? 120 : 60), red);
 }
-const signs = ["◆", "●", "▲", "✦"];
-function drawSeal(s, g) {
-    const hue = realms[biomes[s.b]][4];
-    doorway(s.x + 438, 204, !s.open, time);
-    if (s.open)
-        return;
-    if (s.b === 5) {
-        const water = 183 - 18 * (sin(g.elapsed * 2) - 0.1);
-        box(s.x, water, 420, 205 - water, wash(water, 205, "#afffffa4", "#38c5cc71", "#143547cd"));
-        for (let i = 0; i < 32; i++)
-            line(s.x + i * 13, water, s.x + i * 13 + 9, water + sin(i + time * 3), hue, 0.7);
-    }
-    if (s.b === 6) {
-        const x = runeX(s, 0) + 86 * (1.5 + 1.6 * sin(g.elapsed * 1.63));
-        line(s.x + 217, 0, x, 137, "#c58459", 2);
-        disc(x, 137, 19, charcoal);
-        ring(x, 137, 16, gold, 1.3);
-        for (let i = 0; i < 12; i++) {
-            const a = (i * PI) / 6 + g.elapsed * 3;
-            line(x + 15 * cos(a), 137 + 15 * sin(a), x + 21 * cos(a), 137 + 21 * sin(a), gold, 1.8);
-        }
-    }
-    const playing = floor(g.elapsed / 0.82) % (s.order.length + 3);
-    for (let i = 0; i < s.cells.length; i++) {
-        const x = runeX(s, i), y = runeY(s, i) - 21;
-        const active = s.b >= 5
-            ? s.charge > 0 || s.order[s.step] === i
-            : s.b === 0
-                ? s.order[playing] === i
-                : s.b === 2
-                    ? !s.cells[i]
-                    : s.cells[i] || s.first === i || s.second === i;
-        const icon = s.b >= 5
-            ? signs[i]
-            : s.b === 0
-                ? signs[i]
-                : s.b === 1
-                    ? s.cells[i]
-                        ? "✦"
-                        : "○"
-                    : s.b === 2
-                        ? ["↑", "→", "↓", "←"][s.cells[i]]
-                        : active
-                            ? signs[s.order[i]]
-                            : "?";
-        if (i)
-            line(runeX(s, i - 1), runeY(s, i - 1) - 21, x, y, hue + "88", 0.7);
-        glow(x, y, 28, hue + (active ? "cc" : "44"));
-        polygon(charcoal, x - 12, y, x, y - 21, x + 12, y, x + 8, y + 21, x - 8, y + 21);
-        ring(x, y, 10, active ? hue : "#68728e", 1.2);
-        c.font = "bold 11px system-ui";
-        c.fillStyle = active ? hue : "#ddddee";
-        c.textAlign = "center";
-        c.fillText(icon, x, y + 4);
-        if (!s.charge && obstruction(s, i, g.elapsed)) {
-            if (s.b === 7) {
-                disc(x, y, 16, "#020615de");
-                glow(x, y, 25, "#4c247a85");
-            }
-            ring(x, y, 12, red, 1.25);
-            line(x - 8, y + 8, x + 8, y - 8, red, 1.7);
-        }
-        const player = g.players.find((p) => !p.dead && abs(p.x - x) <= 26 && abs(p.y - y - 21) < 12);
-        if (player) {
-            const ready = player.weapon === sealWeapon(s);
-            const key = keyName(controls[player.id][ready ? 4 : 5]);
-            label(icon + "   " + key + (ready ? "" : "  ⇄"), x, y - 38, hue);
-        }
-    }
-}
 function terrain(g, left, right) {
     for (let k = Math.max(0, floor(left / sector)); k <= Math.min(paths.length - 1, floor(right / sector)); k++) {
         c.save();
         c.translate(k * sector, 0);
-        stonework(paths[k], biomes[region(k * sector)], k);
+        if (g.mode === "Seite") {
+            const b = region(k * sector), i = roomAt(k * sector), hue = realms[biomes[b]][4];
+            const shifted = (t) => floating(b, i, t);
+            stonework(paths[k].filter((t) => t.y > 0 && !shifted(t)), biomes[b], k);
+            for (const tile of paths[k])
+                if (shifted(tile)) {
+                    const y = tile.y + platformLift(b, i, tile, g.elapsed), x = tile.x + tile.w / 2;
+                    lens(x, y + 7, tile.w / 2, 11, wash(y - 5, y + 18, hue, charcoal));
+                    glow(x, y + 10, 23, hue + "59");
+                    line(tile.x, y, tile.x + tile.w, y, hue, 2);
+                }
+            if ((i === 8 || (b === 4 && i === 0)) && !g.secrets.has(b)) {
+                const y = paths[k].find((t) => t.x === 38).y;
+                lens(62, y - 35, 40, 52, "#070d24d9");
+                ring(62, y - 28, 28, hue, 1);
+                glow(62, y - 14, 37, gold + "c8");
+                label("?", 62, y - 34);
+            }
+            for (const t of paths[k])
+                if (t.y <= 0) {
+                    lens(t.x + t.w / 2, t.y + 5, t.w / 2, 11, wash(t.y - 6, t.y + 15, gold, charcoal));
+                    line(t.x, t.y, t.x + t.w, t.y, gold, 2);
+                }
+        }
         c.restore();
     }
+    landmarks(g, left, right);
     for (const a of g.traps)
         if (a.x > left && a.x < right)
             spikes(a.x, a.y);
@@ -307,7 +270,7 @@ function terrain(g, left, right) {
                 label(realms[biomes[b]][6], x - 10, 141);
         }
     }
-    if (!available(4, g.wins) && right >= 4 * span) {
+    if (!g.chapter(4) && right >= 4 * span) {
         doorway(4 * span - 18, 204, true, time);
         label("◆ " + g.wins.slice(0, 4).filter(Boolean).length + " / 4", 4 * span - 30, 138);
     }
@@ -321,7 +284,7 @@ function lighting(g) {
     c.globalCompositeOperation = "lighter";
     for (const p of g.players)
         if (!p.dead) {
-            const x = 240 + (p.x - g.camera) * g.zoom, y = 150 + (p.y - 150) * g.zoom;
+            const x = 240 + (p.x - g.camera) * g.zoom, y = 150 + (p.y - 150 - g.lift) * g.zoom;
             glow(x, y - 16, 77, (p.id ? blue : red) + "28");
             glow(x, y - 13, 28, "#fff1c029");
         }
@@ -336,24 +299,16 @@ function lighting(g) {
 function hint(g) {
     if (g.ttl > 0)
         return g.notice;
-    for (const s of g.seals)
-        if (!s.open && g.players.some((p) => p.x > s.x - 55 && p.x < s.x + 460)) {
-            if (s.b >= 5)
-                return s.charge > 0
-                    ? `Am Boden durchs Tor · 2× vorwärts · ${s.charge.toFixed(1)} s`
-                    : `${weapons[sealWeapon(s)]} · ${s.order.map((v, i) => (i < s.step ? "✓" : signs[v])).join("  ")} · gleiche Höhe · Rot gesperrt`;
-            const pulse = floor(g.elapsed / 0.82) % (s.order.length + 3);
-            const order = s.order
-                .map((v, i) => (i === pulse ? signs[v] : "·"))
-                .join(" ");
-            const clue = [
-                `Echo  ${order}   ${s.step}/${s.order.length}`,
-                "Alle an · Nachbarn kippen",
-                "Alle ↑ · rechts dreht zurück",
-                "Gleiche Zeichen paaren",
-            ][s.b];
-            return "⚔ " + weapons[s.b + 1] + "   /   " + clue;
-        }
+    const s = g.chamber;
+    if (s)
+        return (clues[s.task] + (s.timer > 0 ? " · " + s.timer.toFixed(1) + " s" : ""));
+    if (g.players.some((p) => p.exposure > 0))
+        return "Sandsturm · unter den Steindächern Deckung suchen";
+    if (g.elapsed < 15)
+        return ("Slide: unten + Laufrichtung · Waffe wechseln: " +
+            keyName(controls[0][5]) +
+            " · Spezial: " +
+            keyName(controls[0][6]));
     const foe = g.foes
         .filter((e) => e.profile && e.life > 0 && abs(e.x - g.focus) < 146)
         .sort((a, b) => abs(a.x - g.focus) - abs(b.x - g.focus))[0];
@@ -368,12 +323,16 @@ function hint(g) {
     }
     if (g.players.some((p) => p.x >= arenaX(g.area) - 88) && !g.wins[g.area])
         return g.players.length > 1 ? "Gemeinsam zum Tor" : "Zum Tor";
-    if (g.elapsed < 10)
-        return g.players
-            .map((p) => controls[p.id].slice(0, 3).map(keyName).join(" ") +
-            "   ⚔ " +
-            keyName(controls[p.id][4]))
-            .join("    /    ");
+    const threat = g.foes.find((e) => e.life > 0 && e.breed >= 0 && abs(e.x - g.focus) < 120);
+    if (threat)
+        return (breeds[threat.breed] +
+            (threat.breed === 0
+                ? " · Slide oder Hammer"
+                : threat.breed === 7
+                    ? " · schützt nahe Verbündete"
+                    : threat.breed === 8
+                        ? " · zurückweichen!"
+                        : ""));
     return "";
 }
 function render(g) {
@@ -387,26 +346,27 @@ function render(g) {
     c.save();
     c.translate(240 + (Math.random() - 0.5) * g.shake, 150 + (Math.random() - 0.5) * g.shake);
     c.scale(g.zoom, g.zoom);
-    c.translate(-g.camera, -150);
+    if (g.mode === "Schrägsicht" || g.mode === "Schwebeduell") {
+        c.rotate(g.mode === "Schrägsicht" ? -0.095 : 0.065);
+        c.scale(0.93, 0.8);
+    }
+    c.translate(-g.camera, -150 - g.lift);
     terrain(g, left, right);
     for (const p of g.players)
-        if (!p.dead)
-            groundLight(p.x, p.y, 13, p.id ? blue : red);
+        if (!p.dead && p.ground)
+            groundLight(p.x, p.y, 8, "#fff1c8");
     for (const e of g.targets())
         if (e.life > 0 && e.x > left && e.x < right)
             groundLight(e.x, e.y, e.kind === 3 ? 36 : 12, realms[biomes[e.b]][4]);
     for (const stain of g.stains)
-        if (stain.x > left && stain.x < right) {
+        if (!stain.pool && stain.x > left && stain.x < right) {
             c.save();
             c.translate(stain.x, stain.y);
             c.scale(1, 0.34);
             c.globalAlpha = Math.min(1, stain.t * 1.6);
-            const radius = stain.pool ? 11 : 2.9;
+            const radius = 1.65;
             disc(0, 0, radius, "#800617");
             line(-radius * 0.7, -2, radius * 0.35, -2, "#ff413a", 1.3);
-            if (stain.pool)
-                for (let i = 0; i < 9; i++)
-                    disc(11 * cos(i * 4), 8 * sin(i * 3), (i % 3) + 1, "#b20b22");
             c.restore();
         }
     for (const limb of g.limbs) {
@@ -419,13 +379,40 @@ function render(g) {
         c.restore();
     }
     for (const e of g.targets())
-        if (e.life > 0 && e.x > left && e.x < right)
+        if (e.life > 0 && e.x > left && e.x < right) {
+            c.save();
+            if (g.mode === "Vogelblick") {
+                c.translate(0, e.y * 0.32);
+                c.scale(1, 0.68);
+            }
             monster(e, g);
+            c.restore();
+        }
     for (const p of g.players)
         if (!p.dead) {
-            hero(p, 1.14);
-            if (p.stain > 0)
-                line(p.x - 4, p.y - 1, p.x + 4, p.y - 1, "#bb1024", 1.8);
+            c.save();
+            if (p.altitude) {
+                lens(p.x, p.y, 12, 4, "#050a1cc0");
+                line(p.x, p.y, p.x, p.y - p.altitude, blue + "88");
+                c.translate(0, -p.altitude);
+            }
+            if (g.mode === "Vogelblick") {
+                lens(p.x, p.y, 12, 7, "#060c2299");
+                c.translate(0, p.y * 0.31);
+                c.scale(1, 0.69);
+            }
+            hero(p, g.mode === "Seite" ? 1.21 : 0.66 + p.y / 310);
+            if (g.air.rain && p.ground)
+                for (let n = 0; n < 7; n++) {
+                    const v = (n / 7 + time * 3) % 1;
+                    disc(p.x + (n % 2 ? 1 : -1) * v * 13, p.y - 7 * sin(v * PI), 1 - v, blue);
+                }
+            if (p.spin > 0) {
+                const r = (0.49 - p.spin) *
+                    [0, 0, 0, 0, 0, 0, 0, 134, 310, 360, 144, 122, 266][p.weapon];
+                lens(p.x, p.y - 9, r, p.weapon === 8 ? 6 : r * 0.42, "#79ffff2a");
+                ring(p.x, p.y - 14, r * 0.65, blue, 1.3);
+            }
             if (p.windup > 0) {
                 box(p.x - 11, p.y - 40, 22, 2, charcoal);
                 box(p.x - 11, p.y - 40, 22 * (1 - p.windup / styles[p.weapon].wind), 2, gold);
@@ -437,15 +424,28 @@ function render(g) {
                 }
             const x = p.x, y = p.y - 33;
             polygon(p.id ? blue : red, x - 3, y, x, y - 3, x + 3, y, x, y + 3);
+            c.restore();
         }
     for (const s of g.shots) {
         if (s.kind === "bolt") {
             lightning(s.x, s.r, s.life);
             continue;
         }
+        c.save();
+        if (s.altitude) {
+            lens(s.x, s.y, 6, 2, charcoal);
+            c.translate(0, -s.altitude);
+        }
+        if (s.kind === "dune")
+            lens(s.x, s.y, 28, 12, gold);
+        if (s.kind === "hammer" || s.kind === "gear")
+            cog(s.x, s.y, 10, gold);
+        if (s.kind === "gust")
+            ring(s.x, s.y, 12, blue, 2);
         glow(s.x, s.y, s.r * 4, s.color + "bf");
         disc(s.x, s.y, s.r, s.color);
         disc(s.x, s.y, s.r / 2, "#fffddf");
+        c.restore();
     }
     for (const f of g.particles) {
         const size = f.size * Math.min(1, f.t * 6);
@@ -456,14 +456,17 @@ function render(g) {
             glow(f.x, f.y, size * 2.3, f.col + "83");
     }
     c.restore();
+    c.save();
+    c.filter = "blur(4px)";
     foreground(l, g.camera);
+    c.restore();
+    precipitation(g);
     lighting(g);
     bloom();
     if (g.boss) {
-        if (g.boss.profile)
-            label(g.ttl > 0
-                ? g.notice
-                : `Phase ${g.boss.stage} · Schwäche: ${weapons[g.boss.profile[4]]}`, 240, 237);
+        label(g.ttl > 0 && g.notice !== g.story
+            ? g.notice
+            : `Phase ${g.boss.stage} · ${bossHint(g.boss)}`, 240, 237);
         box(105, 245, 270, 4, "#301729");
         box(105, 245, (270 * g.boss.life) / g.boss.max, 4, red);
     }
@@ -471,5 +474,16 @@ function render(g) {
         const text = hint(g);
         if (text)
             label(text, 240, 251);
+    }
+    if (g.storyTime > 0 && (g.notice !== g.story || g.boss))
+        label(g.story, 240, 54, "#dbfff9");
+    if (g.curtain > 0) {
+        box(0, 0, 480, 270, "#02092399");
+        label("Kamera → " + g.nextMode, 240, 129);
+        label(g.nextMode === "Schwebeduell"
+            ? "Richtungstasten · Spezial halten zum Steigen"
+            : g.nextMode === "Seite"
+                ? "Springen"
+                : "Richtungstasten · vor und zurück", 240, 150, blue);
     }
 }

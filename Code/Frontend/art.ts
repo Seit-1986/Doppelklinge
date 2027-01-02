@@ -14,7 +14,7 @@ function sky(l: number, title = false, offset = 0) {
   if (title) c.drawImage(backdrop.canvas, 0, 0, 480, 270);
   else {
     c.save();
-    c.filter = "blur(3px)";
+    c.filter = "brightness(73%) saturate(76%) contrast(115%)";
     c.drawImage(backdrop.canvas, -29 + 28 * cos(offset / 600), -9, 538, 302);
     c.restore();
     const [, night, air, stone, light] = realms[l];
@@ -110,6 +110,21 @@ function titleScene() {
   box(0, 198, 480, 72, wash(198, 270, "#02041600", "#040717ad", "#030711f4"));
 }
 function monster(e: Enemy, g: Adventure) {
+  monsterBody(e, g);
+  if (e.kind === 3 && !e.hidden) dread(e);
+  else if (e.b < 4 && !e.hidden && !e.profile) {
+    c.save();
+    c.translate(e.x, e.y - 10);
+    c.scale(g.focus < e.x ? -1 : 1, 1);
+    c.rotate(e.cool < 0.36 ? -0.7 : 0.2);
+    gauntlet(
+      (["Axt", "Bogen", "Stab"] as Arm[])[e.kind],
+      realms[biomes[e.b]][4],
+    );
+    c.restore();
+  }
+}
+function monsterBody(e: Enemy, g: Adventure) {
   if (e.b >= 8) return apparition(e);
   if (e.profile) return warrior(e);
   const big = e.kind === 3,
@@ -197,6 +212,7 @@ function terrain(g: Adventure, left: number, right: number) {
       const b = region(k * sector),
         i = roomAt(k * sector),
         hue = realms[biomes[b]][4];
+      if (i % 3 === 0 || g.boss) archway(240, 204, hue + "9c");
       const shifted = (t: Landing) => floating(b, i, t);
       stonework(
         paths[k].filter((t) => t.y > 0 && !shifted(t)),
@@ -361,7 +377,7 @@ function hint(g: Adventure) {
     );
   }
   if (g.players.some((p) => p.x >= arenaX(g.area) - 88) && !g.wins[g.area])
-    return g.players.length > 1 ? "Gemeinsam zum Tor" : "Zum Tor";
+    return g.count > 1 ? "Gemeinsam zum Tor" : "Zum Tor";
   const threat = g.foes.find(
     (e) => e.life > 0 && e.breed >= 0 && abs(e.x - g.focus) < 120,
   );
@@ -384,10 +400,13 @@ function render(g?: Adventure) {
     bloom();
     return;
   }
+  if (g.films.length) return cinema(g, g.films[0]);
+  if (g.castle) return vault(g, g.castle);
   const l = biomes[g.area],
     left = g.camera - 240 / g.zoom - 50,
     right = g.camera + 240 / g.zoom + 50;
   sky(l, false, g.camera);
+  box(0, 0, 480, 270, g.boss ? "#18031585" : "#05081947");
   c.save();
   c.translate(
     240 + (Math.random() - 0.5) * g.shake,
@@ -462,7 +481,9 @@ function render(g?: Adventure) {
       if (p.spin > 0) {
         const r =
           (0.49 - p.spin) *
-          [0, 0, 0, 0, 0, 0, 0, 134, 310, 360, 144, 122, 266][p.weapon];
+          [165, 230, 490, 400, 340, 108, 205, 134, 310, 360, 144, 122, 266][
+            p.weapon
+          ];
         lens(p.x, p.y - 9, r, p.weapon === 8 ? 6 : r * 0.42, "#79ffff2a");
         ring(p.x, p.y - 14, r * 0.65, blue, 1.3);
       }
@@ -524,9 +545,16 @@ function render(g?: Adventure) {
       );
     if (f.col !== "#b30823") glow(f.x, f.y, size * 2.3, f.col + "83");
   }
+  if (g.debug.boxes) {
+    for (const p of g.players) ring(p.x, p.y - 10 - p.altitude, 10, blue);
+    for (const e of g.targets())
+      if (e.life > 0 && e.x > left && e.x < right)
+        ring(e.x, e.y - 10, e.kind === 3 ? 24 : 12, red);
+    for (const s of g.shots) ring(s.x, s.y, s.r, gold);
+  }
   c.restore();
   c.save();
-  c.filter = "blur(4px)";
+  c.filter = "blur(2px)";
   foreground(l, g.camera);
   c.restore();
   precipitation(g);

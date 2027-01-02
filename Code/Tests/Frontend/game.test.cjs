@@ -14,6 +14,7 @@ function logic(size = 1) {
     "expedition",
     "world",
     "frontier",
+    "castle",
     "game",
   ])
     run(read("Runtime/" + name + ".js"));
@@ -297,30 +298,30 @@ test("Phaser, Menü, Favicon, QR, Version, Tasten, freie Reise und Pause", () =>
   const { run, callbacks, nodes, marks } = browser();
   callbacks.frame(95);
   assert.ok(marks.length > 20);
-  assert.equal(nodes.get("version").textContent, "Version 1.3");
+  assert.equal(nodes.get("version").textContent, "1.004");
   assert.ok(read("index.html").includes('rel="icon"'));
   assert.ok(read("../../Assets/Doppelklinge/klingen.svg").includes("<svg"));
   const down = (code) => callbacks.keydown({ code, preventDefault() {} });
   run(`$('full').click();assert.ok(document.fullscreenElement);$('full').click();assert.ok(!document.fullscreenElement);
- $('help').click(); assert.equal(mode,'help');$('party').click();$('k04').click()`);
+ $('help').click(); assert.equal(mode,'help');$('party').click();assert.ok($('panel').innerHTML.includes('Tabulator'))`);
   down("KeyQ");
-  run(`assert.equal(controls[0][4],'KeyQ');assert.equal(controls[0][5],'ShiftLeft');
+  run(`assert.equal(duoKeys[0][4],'Tab');assert.equal(duoKeys[0][5],'KeyQ');
  $('go4').click();assert.ok(!game);$('go2').click();assert.equal(game.area,2);assert.equal(game.players.length,2)`);
-  down("KeyQ");
-  down("Enter");
+  down("Tab");
+  down("KeyN");
   callbacks.frame(117);
   run(
     `assert.ok(game.players.every(p=>p.swing>0));assert.ok($('hud').innerHTML.includes('Feuerschlund'));`,
   );
-  callbacks.keyup({ code: "KeyQ" });
+  callbacks.keyup({ code: "Tab" });
   callbacks.blur();
   assert.equal(run("mode"), "pause");
   run(
-    `$('default').click();assert.equal(controls[0][4],'ShiftLeft');$('retry').click();assert.equal(mode,'play')`,
+    `assert.equal(controls[0][4],'Tab');$('retry').click();assert.equal(mode,'play')`,
   );
   down("Escape");
   run(`$('go1').click();assert.equal(game.area,1);settings();$('quit').click();assert.ok(location.reloaded);
- game=undefined;resume();$('solo').click();assert.equal(mode,'save');$('resume').click();assert.equal(game.players.length,1);
+ game=undefined;resume();$('solo').click();assert.equal(mode,'save');$('resume').click();assert.equal(game.humans.length,1);assert.ok(game.companion);
  assert.equal(game.area,1);game=undefined;resume();$('play').click();$('fresh').click();assert.equal(game.area,0);`);
 });
 test("Alte dk1-Spielstände bleiben lesbar, Fortschritt überlebt Moduswechsel", () => {
@@ -343,7 +344,7 @@ test("Hintergrundmusik läuft über Taktgrenzen, Stummschaltung, Audio-Fallback"
 });
 test("Leuchtfeuer beim Überqueren, Solotod, Rückweg und Waffenerhalt", () => {
   logic()(`a.x=shrine(0);tick();assert.ok(g.sounds.includes('pickup'));assert.equal(a.weapon,0);
- pressed.add('KeyQ');tick();assert.equal(a.weapon,1);
+ pressed.add('Space');tick();assert.equal(a.weapon,1);
  const cp=fires[2];g.seals[0].open=true;a.x=cp-19;keys.add('KeyD');tick(14);keys.clear();
  assert.equal(g.checkpoint,cp);assert.ok(g.lit.has(cp));assert.ok(g.sounds.includes('torch'));
  g.hurt(a,true);tick();assert.equal(a.x,cp);assert.equal(a.hp,5);assert.equal(a.weapon,1);
@@ -361,12 +362,12 @@ test("Kamera gleitet und hält beide Ritter trotz Abstand, Einzel- und Doppeltod
 });
 test("Trefferfenster, Angriffspuffer, Halten, Schild und Spurt", () => {
   logic()(`const e=new Enemy(0,a.x+20,a.y,0);e.life=15;g.foes=[e];
- pressed.add('ShiftLeft');tick();assert.equal(e.life,15);assert.ok(a.windup>0);tick(13);assert.equal(e.life,12);assert.ok(e.flash>0);
+ pressed.add('KeyN');tick();assert.equal(e.life,15);assert.ok(a.windup>0);tick(13);assert.equal(e.life,12);assert.ok(e.flash>0);
  keys.add('KeyA');tick();assert.equal(a.dir,-1);assert.equal(a.facing,1);keys.clear();tick(13);
- pressed.add('ShiftLeft');tick();assert.ok(a.queued>0);tick(25);assert.equal(g.sounds.filter(x=>x==='blade').length,2);
- keys.add('ShiftLeft');tick(85);assert.equal(g.sounds.filter(x=>x==='blade').length,4);
+ pressed.add('KeyN');tick();assert.ok(a.queued>0);tick(25);assert.equal(g.sounds.filter(x=>x==='blade').length,2);
+ keys.add('KeyN');tick(85);assert.equal(g.sounds.filter(x=>x==='blade').length,4);
  keys.clear();g.foes=[];tick(90);keys.add('KeyS');tick();g.hurt(a);assert.ok(g.sounds.includes('block'));
- pressed.add('ShiftLeft');tick();assert.ok(a.dash>0);`);
+ pressed.add('KeyN');tick();assert.ok(a.dash>0);`);
 });
 test("Routen ohne unüberwindbare Stufen, Biomphysik, Sprünge und Gegner", () => {
   logic()(`let last=204;const patterns=new Set();for(const path of paths){patterns.add(JSON.stringify(path));let end=0;
@@ -387,7 +388,7 @@ test("Ungeöffnete Kammern und Finale bleiben gesperrt", () => {
 test("Alle Kulissen, Regen, Waffen, Gegner, Panorama-Ersatz und Lichtanimation", () => {
   const { run, marks } = browser();
   run(`assert.equal(painted,false);render();panorama.naturalWidth=3072;panorama.naturalHeight=864;panorama.onload();assert.ok(!painted);
- panorama.naturalHeight=1728;panorama.onload();assert.ok(painted);render();start(2);
+ panorama.naturalHeight=1728;panorama.onload();assert.ok(painted);render();start(2,undefined,0);
  for(let b=0;b<4;b++){
   const g=new Adventure(2,undefined,b);render(g);g.camera=b*span+sector+222;render(g);
   for(const kind of [0,1,2]){const e=new Enemy(b,240,200,kind);monster(e,g);e.hidden=true;monster(e,g);}
@@ -443,9 +444,12 @@ test("Höhenpfad heilt, benachbarte Leuchtfeuer lösen keine Aktivierungsschleif
 test("Umschalt auf beiden Seiten, Menü per Tastatur, alter Epilog erreicht den Nachtchor", () => {
   const { run, callbacks } = browser();
   callbacks.keydown({ code: "Enter" });
+  run(
+    `assert.ok(game.films.length);start(2,undefined,0);game.players[0].recharge(3)`,
+  );
   callbacks.keydown({ code: "ShiftRight", preventDefault() {} });
   callbacks.frame(15);
-  run(`assert.ok(game.players[0].swing>0);assert.equal(playCode('ShiftRight'),'ShiftLeft');
+  run(`assert.ok(game.players[0].spin>0);assert.equal(playCode('ShiftRight'),'ShiftLeft');
  const epilogue=migrate({level:12,n:0,weapons:[2,1],elapsed:125});
  assert.ok(epilogue.wins.every(Boolean));assert.ok(epilogue.opened.every(Boolean));
  assert.equal(region(epilogue.checkpoint),4);`);
@@ -488,7 +492,7 @@ test("Block, Parade und höhenabhängige Entwaffnung mit weiterkämpfendem Speer
     keys.clear();tick(40);keys.add('KeyS');pressed.add('KeyS');tick();g.hurt(a,false,e);
     assert.ok(e.stagger>0 && a.riposte>0 && !e.shielding);
     g.hit(e,1,6,e.y-25);assert.equal(e.severed,false);
-    keys.clear();pressed.add('ShiftLeft');tick(17);
+    keys.clear();pressed.add('KeyN');tick(17);
     assert.ok(e.severed && e.life>0);assert.equal(g.limbs.length,1);
     assert.equal(g.limbs[0].arm,'Speer');assert.ok(g.particles.filter(f=>f.col==='#b30823').length>=25);
     tick(220);assert.ok(e.turn>0);assert.equal(g.shots.length,0);assert.equal(g.limbs.length,0);
@@ -510,9 +514,9 @@ test("Ausholen, Folgeglieder und Erschöpfung unterscheiden schwere und schnelle
     assert.ok(styles[5].cost<styles[6].cost && styles[5].rest<styles[6].rest);
     for(const w of [5,6]){
       g.reset();a.weapon=w;const e=new Enemy(0,a.x+18,a.y,0);e.life=100;e.phase=-g.elapsed*2.6;g.foes=[e];
-      keys.add('ShiftLeft');tick();assert.equal(a.stamina,100-styles[w].cost);
+      keys.add('KeyN');tick();assert.equal(a.stamina,100-styles[w].cost);
       tick(10);assert.equal(e.life<100,w===5);assert.equal(a.windup>0,w===6);
-      tick(Math.ceil(styles[w].rest*120)-14);pressed.add("ShiftLeft");tick(14);assert.equal(a.combo,1);
+      tick(Math.ceil(styles[w].rest*120)-14);pressed.add("KeyN");tick(14);assert.equal(a.combo,1);
       keys.clear();tick(160);a.stamina=0;a.regen=1;g.attack(a);assert.ok(!a.windup);
       tick(190);assert.ok(a.stamina>10);
     }`);
@@ -540,7 +544,7 @@ test("Doppelspurt benötigt Freischaltung, Leuchtfeuer und Siege bleiben erhalte
 
 test("Tiefenkulissen, Käfer, Bloom, Körperteile, Waffen, Schild und HUD werden gezeichnet", () => {
   const { run, marks } = browser();
-  run(`start(1);const g=game,p=g.players[0];g.wins.fill(true);g.ttl=0;
+  run(`start(1,undefined,0);const g=game,p=g.players[0];g.wins.fill(true);g.ttl=0;
     for(const b of [5,6,7]){
       p.x=g.camera=entry(b);render(g);hud(g);
       assert.ok($('hud').innerHTML.includes(realms[biomes[b]][0]));
@@ -573,9 +577,9 @@ test("Tiefenkulissen, Käfer, Bloom, Körperteile, Waffen, Schild und HUD werden
   }
 });
 
-test("Direktwahl startet jede der 24 Welten, alte Tasten, Spezial-HUD und Wetterklang", () => {
+test("Direktwahl startet jede der 24 Welten, feste Tasten, Spezial-HUD und Wetterklang", () => {
   const { run, marks } = browser();
-  run(`settings();$('direct').click();assert.equal(localStorage.getItem('dk1.direct'),'true');
+  run(`settings();$('direct').click();assert.equal(freeSelection,true);assert.ok(!localStorage.getItem('dk1.direct'));
  for(let j=0;j<24;j++){
    $('go'+j).click();assert.equal(game.area,j);assert.equal(game.wins[j],false);
    const p=game.players[0];p.weapon=7+j%6;p.charges[p.weapon]=3;p.stain=32;p.swing=.2;
@@ -609,8 +613,8 @@ test("Sechs Spezialtechniken: Treffer, Ladungsverbrauch, Zug, Markierung, Reflex
  for(const s of g.shots)for(let j=0;j<66&&g.project(s,.01);j++);
  assert.ok(e.life<hp,w);
  }
- g.reset();a.weapon=10;keys.add('KeyW');a.ground=false;a.y=148;const foe=new Enemy(8,a.x,80,1);g.foes=[foe];pressed.add('ShiftLeft');for(let i=0;i<17;i++){g.move(a,.01);pressed.clear()}assert.ok(foe.life<foe.max);
- keys.clear();g.reset();a.weapon=11;keys.add('ShiftLeft');g.foes=[];tick(200);assert.equal(a.charges[11],3);
+ g.reset();a.weapon=10;keys.add('KeyW');a.ground=false;a.y=148;const foe=new Enemy(8,a.x,80,1);g.foes=[foe];pressed.add('KeyN');for(let i=0;i<17;i++){g.move(a,.01);pressed.clear()}assert.ok(foe.life<foe.max);
+ keys.clear();g.reset();a.weapon=11;keys.add('KeyN');g.foes=[];tick(200);assert.equal(a.charges[11],3);
  `);
 });
 test("Alle Kammern sind lösbar, Öffnungen bleiben erhalten, Teilzustände werden zurückgesetzt", () => {
@@ -637,7 +641,7 @@ test("Alle Kammern sind lösbar, Öffnungen bleiben erhalten, Teilzustände werd
 });
 test("Alle Archetypen, Gefahren, Spezialräume und Bossphasen mit Rückkehr zur Seite", () => {
   const { run, marks } = browser();
-  run(`start(1);const g=game,p=g.players[0];g.direct=true;
+  run(`start(1,undefined,0);const g=game,p=g.players[0];g.direct=true;
  const army=g.foes.filter(e=>e.b>=8);assert.equal(new Set(army.map(e=>e.breed)).size,10);
  for(let r=0;r<10;r++){
   const e=army.find(e=>e.breed===r);p.x=e.x+42;p.y=e.y;e.life=e.max*.4;e.cool=.4;g.wildlife(e,p,.02);apparition(e);e.cool=0;g.wildlife(e,p,.01);
@@ -657,7 +661,7 @@ test("Alle Archetypen, Gefahren, Spezialräume und Bossphasen mit Rückkehr zur 
   }
   g.encounters();assert.ok(g.wins[b],b);assert.equal(g.notice,tales[b][1]);g.prepare(1);assert.equal(g.mode,'Seite');
  }
- g.wins.fill(true);g.ended=true;frame(500);assert.equal(mode,'end');`);
+ g.wins.fill(true);g.ended=true;frame(500);assert.equal(mode,'play');assert.equal(g.films.filter(f=>f.kind==='boss').length,16);g.films=[];frame(520);assert.equal(mode,'end');`);
   assert.ok(marks.length > 10000);
 });
 
@@ -675,11 +679,11 @@ test("16 zusätzliche Arenen mit Spielereingaben bis zum Sieg", () => {
      }else{
        if(dx*a.dir<0||abs(dx)>93)keys.add(dx>0?'KeyD':'KeyA');
        if(b===23&&e.unlocked>=3&&e.unlocked<4){
-         if(a.weapon!==12)pressed.add('KeyQ');else keys.add('ShiftLeft');
+         if(a.weapon!==12)pressed.add('Space');else keys.add('KeyN');
        }else{
-        if(a.weapon!==11)pressed.add('KeyQ');
-        if(!a.windup&&a.spin<=0&&a.charges[11]>=3)pressed.add('KeyE');
-        else if(a.stamina>16||b===23&&e.unlocked===2)keys.add('ShiftLeft');
+        if(a.weapon!==11)pressed.add('Space');
+        if(!a.windup&&a.spin<=0&&a.charges[11]>=3)pressed.add('KeyM');
+        else if(a.stamina>16||b===23&&e.unlocked===2)keys.add('KeyN');
        }
        if(b===12&&local<150)keys.add("KeyS");
        if(b===8&&e.cool<.55){if(g.mode!=="Seite")keys.add(a.y>125?"KeyW":"KeyS");else if(a.ground)pressed.add("KeyW")}
@@ -704,7 +708,7 @@ test("Atlas-Ersatz, bewegte Sockel, Geheimkammer, Duellhöhe und wiederholbare D
  g.environment(p,.01);assert.ok(g.secrets.has(15));assert.equal(p.charges[12],3);settings();$('go15').click();
  assert.equal(game.wins[15],false);assert.equal(game.snapshot().wins[15],true);
  $('pause').click();$('go23').click();const r=game.players[0];r.x=arenaX(23)-34;game.encounters();game.boss.stage=3;game.prepare(1);
- assert.equal(game.mode,'Schwebeduell');keys.add('KeyE');for(let j=0;j<40;j++)game.move(r,.01);assert.ok(r.altitude>35);
+ assert.equal(game.mode,'Schwebeduell');keys.add('KeyM');for(let j=0;j<40;j++)game.move(r,.01);assert.ok(r.altitude>35);
  game.shoot(r.x,r.y-10,0,0,gold);r.inv=0;game.project(game.shots[0],.001);assert.equal(r.hp,5);game.shots[0].altitude=40;render(game);game.project(game.shots[0],.001);assert.equal(r.hp,4);`);
 });
 
@@ -727,4 +731,156 @@ test("Vertikalwege aller 24 Kapitel vom Boden bis zum Kern mit Bewegung und Spr�
    assert.ok(s.open,[s.b,a.x-s.x,a.y]);
  }
  `);
+});
+
+test("Eidritter hält Anschluss, sucht Ziele, kämpft und kehrt zurück", () => {
+  logic()(`assert.equal(g.companion,b);g.foes=[];a.x+=900;tick();assert.ok(distanceTo(a,b)<=118);
+ const foe=new Enemy(0,a.x+55,a.y,1);g.foes=[foe];foe.life=15;tick(80);
+ assert.ok(foe.life<15&&b.x>a.x&&b.swing<.26);g.hurt(b,true);tick(260);assert.equal(b.hp,g.health);assert.ok(distanceTo(a,b)<118);
+ g.foes=[];const x=b.x;tick(100);assert.notEqual(b.x,x);assert.ok(g.zoom<=.78);`);
+  logic(2)(
+    `assert.ok(!g.companion);const x=b.x;keys.add('KeyD');tick(30);assert.equal(b.x,x)`,
+  );
+});
+test("Spezial: Zeit, gemeinsamer Siegbonus, Obergrenze und alle Starttechniken", () => {
+  logic()(`g.foes=[];a.recharge(3);g.special(a);assert.equal(a.charges[0],0);tick(120);
+ assert.ok(abs(a.charges[0]-.32)<.001);const e=new Enemy(0,a.x+30,a.y,1);g.hit(e,99);g.hit(e,99);
+ assert.ok(abs(a.charges[0]-1.32)<.001&&b.charges[1]>1);tick(700);assert.equal(a.charges[0],3);
+ for(let w=0;w<7;w++){
+  const target=new Enemy(0,a.x+32,a.y,0);target.life=150;g.foes=[target];a.spin=0;a.weapon=w;a.hp=3;g.special(a);
+  assert.equal(a.charges[w],0);assert.ok(target.life<150);if(w===5)assert.equal(a.hp,5);if(w===1)assert.equal(a.inv,1.6);if(w===6)assert.ok(target.stagger>0);
+ }
+ const dummy=g.foes[0];dummy.x=a.x+48;g.strike(a,dummy,1,1);assert.ok(dummy.stagger>.5);a.hp=3;g.strike(a,dummy,1,5,false,true);assert.equal(a.hp,4);`);
+});
+test("Drei Siegel in freier Reihenfolge, Wellen, räumlicher Sprung, Rückwege und Osttor", () => {
+  const { run, marks } = browser();
+  run(`start(1);const g=game,h=g.castle,p=g.players[0];assert.equal(h.room,0);g.films=[];
+ const move=(code,n)=>{keys.clear();keys.add(code);for(let i=0;i<n;i++){g.update(1/120);pressed.clear()}keys.clear()};
+ const portal=i=>{const [x,z]=doors[i];p.x=clamp(x,9,391);p.y=clamp(z,9,231);move(['KeyA','KeyW','KeyS','KeyD'][i],1);render(g)};
+ portal(3);assert.equal(h.room,0);assert.match(g.notice,/versperren/);
+ portal(1);assert.equal(h.room,2);move('KeyW',122);assert.ok(p.altitude>34);assert.equal(h.seals,2);render(g);
+ portal(2);assert.equal(h.room,0);portal(0);assert.equal(h.room,1);
+ for(let i=0;i<3;i++){[p.x,p.y]=h.cheese[i];g.update(.005)}assert.equal(h.picked,7);assert.equal(h.seals,3);
+ portal(3);assert.equal(h.room,0);saveProgress(g);start(1,read());assert.equal(game.castle.seals,3);assert.equal(game.castle.room,0);
+ portal(2);assert.equal(h.wave,1);p.weapon=11;
+ for(let n=0;n<1600&&h.seals!==7;n++){
+  keys.add('KeyN');if(p.charges[11]===3)pressed.add('KeyM');g.update(1/120);pressed.clear();
+  if(n%120===0)render(g);
+ }
+ keys.clear();assert.equal(h.wave,2);assert.equal(h.seals,7);portal(1);assert.equal(h.room,0);portal(3);assert.equal(h.room,4);portal(3);
+ assert.ok(!g.castle);assert.equal(p.x,entry(0));assert.equal(g.area,0);assert.equal(g.snapshot().castle,undefined);`);
+  assert.ok(marks.length > 5000);
+});
+test("Three-Matrizen: Tiefenverkürzung, Höhe, Kamerafahrt und sichtbare Flächen", () => {
+  browser()
+    .run(`const view3=new VaultView(200,120),at=(x,y,z)=>view3.project(new THREE.Vector3(x,y,z));
+ assert.ok(at(240,0,215).x>at(240,0,10).x);assert.ok(at(240,60,120).y<at(240,0,120).y);
+ assert.notEqual(new VaultView(248,90).project(new THREE.Vector3(300,10,200)).x,at(300,10,200).x);
+ view3.block(120,1,80,10,10,10,'#607080');assert.equal(view3.faces.length,3);view3.flush();assert.equal(view3.faces.length,0);
+ start(2);game.films=[];game.debug.boxes=true;game.castle.enter(game,3);game.shoot(170,120,1,2,red);game.players[1].spin=.4;
+ for(const w of [5,6,7,8,11]){game.players[0].weapon=w;render(game)}
+ game.players[0].dead=game.players[1].dead=2;game.update(.01);assert.equal(game.castle.room,0);assert.ok(game.players.every(p=>!p.dead));`);
+});
+test("Szenen sperren Physik und Endmenü, jeder Boss und jeder Fund wird inszeniert", () => {
+  const { run, callbacks } = browser();
+  run(`start(1);assert.equal(game.films[0].kind,'intro');keys.add('KeyD');frame(61);assert.equal(game.players[0].x,200);assert.ok($('hud').hidden);
+ game.films[0].age=3.5;render(game);game.films[0].age=5.99;frame(123);frame(145);assert.ok(game.players[0].x>200);keys.clear();
+ start(1,undefined,0);const g=game,p=g.players[0];p.x=shrine(0);frame(162);assert.equal(g.films[0].kind,'gift');assert.equal(g.films[0].id,1);`);
+  callbacks.keydown({ code: "Enter", preventDefault() {} });
+  run(`assert.equal(g.films.length,0);g.direct=true;
+ for(let i=0;i<24;i++){
+  g.boss=new Enemy(i,arenaX(i)+180,204,3);g.boss.life=0;g.encounters();const f=g.films[0];assert.equal(f.kind,'boss');assert.equal(f.id,i);
+  for(const t of [.5,1.04,1.6,2.4]){f.age=t;render(g)}
+  if(i===4)assert.equal(g.films[1].id,13);g.films=[];
+ }
+ for(const id of [1,2,3,4,5,6,13,14])cinema(g,{kind:'gift',id,age:1.2});
+ g.film('gift',14);g.films[0].age=2.34;frame(190);assert.equal(mode,'end');`);
+});
+test("Modusspezifische Eingabe inklusive Tabulator, Spezial, HUD-Reihenfolge und Touch", () => {
+  const { run, callbacks, nodes } = browser();
+  const key = (code) => {
+    let prevented = false;
+    callbacks.keydown({
+      code,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    callbacks.keyup({ code });
+    return prevented;
+  };
+  run(
+    `start(1,undefined,0);assert.deepEqual(controls[0],['KeyA','KeyD','KeyW','KeyS','KeyN','Space','KeyM']);hud(game);assert.match($('hud').innerHTML,/\(Schwert\).*Doppelklingen.*Kriegshammer/);`,
+  );
+  assert.equal(key("Tab"), false);
+  assert.equal(key("KeyQ"), false);
+  assert.ok(key("Space"));
+  run(
+    `frame(30);assert.equal(game.players[0].weapon,7);assert.match($('hud').innerHTML,/\(Doppelklingen\).*Kriegshammer.*Kettenpeitsche/);game.players[0].recharge(3)`,
+  );
+  assert.ok(key("KeyM"));
+  run(
+    `frame(50);assert.ok(game.players[0].spin>0);assert.ok(!muted);start(2,undefined,0);assert.deepEqual(controls,[['KeyA','KeyD','KeyW','KeyS','Tab','KeyQ','ShiftLeft'],['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyN','Space','KeyM']])`,
+  );
+  for (const code of ["KeyQ", "Space"]) assert.ok(key(code));
+  run(
+    "frame(72);assert.ok(game.players.every(p=>p.weapon===7));for(const p of game.players)p.recharge(3)",
+  );
+  for (const code of ["ShiftRight", "KeyM"]) assert.ok(key(code));
+  run(
+    "frame(94);assert.ok(game.players.every(p=>p.spin>0));start(1,undefined,0)",
+  );
+  const touch = nodes.get("touch1");
+  touch.setPointerCapture = () => {};
+  touch.onpointerdown({ pointerId: 1, preventDefault() {} });
+  run(`frame(120);assert.ok(game.players[0].vx>0)`);
+  touch.onlostpointercapture();
+  run(`assert.ok(!keys.has('KeyD'))`);
+});
+test("Vollbild mit Ablehnung, Versionsquelle, Debug-Effekte und Schreibschutz", () => {
+  const { run, callbacks } = browser();
+  run(
+    `start(1,undefined,0);assert.ok(document.fullscreenElement);assert.equal($('full')['aria-pressed'],'true');document.exitFullscreen()`,
+  );
+  callbacks.fullscreenchange();
+  run(`assert.equal($('full')['aria-pressed'],'false');document.documentElement.requestFullscreen=()=>{throw Error('Verweigert')};fullscreen();assert.ok(filling);$('full').click();assert.ok(!filling);
+ document.fullscreenEnabled=false;fullscreen();assert.ok(filling);assert.equal(version,'1.004');assert.ok(!options.active);const old=localStorage.getItem('dk1.world');
+ settings();$('debug').click();for(const id of ['god','ghost','peace','boxes','stats','speed'])$(id).click();assert.equal(options.speed,2);assert.ok(game.assisted&&options.active);
+ const p=game.players[0];p.inv=0;game.hurt(p);assert.equal(p.hp,5);p.hp=2;$('resources').click();assert.equal(p.hp,5);assert.equal(p.charges[0],3);
+ keys.add('KeyW');game.dirty=true;frame(60);assert.ok(p.y<204);assert.match($('hud').innerHTML,/FPS/);assert.equal(localStorage.getItem('dk1.world'),old);
+ settings();$('debug').click();$('clear').click();assert.ok(!options.active&&!game.debug.active&&!freeSelection);p.inv=0;game.hurt(p);assert.equal(p.hp,4);$('restart').click();assert.equal(game.players[0].hp,5);
+ settings();$('debug').click();$('travel').click();assert.ok(!freeSelection);game.players[0].weapon=9;saveProgress(game);assert.equal(localStorage.getItem('dk1.world'),old);`);
+});
+
+test("Statische Einstiegspunkte laden dasselbe Spielsymbol und alle Skripte lokal", () => {
+  for (const file of ["index.html", "../../index.html"]) {
+    const html = read(file);
+    const icon = html.match(/<link rel="icon" href="([^"]+)"/)[1];
+    assert.equal(
+      path.resolve(base, path.dirname(file), icon),
+      path.resolve(base, "../../Assets/Doppelklinge/klingen.svg"),
+    );
+    for (const [, script] of html.matchAll(/<script src="([^"]+)"/g))
+      assert.ok(read(script).length > 0);
+  }
+  assert.match(read("index.html"), /width="1920"\s+height="1080"/);
+});
+test("Verweigerte Vollbild-Promise wechselt in den Fenstermodus mit voller Fläche", async () => {
+  const { run } = browser();
+  run(
+    `document.documentElement.requestFullscreen=()=>Promise.reject(Error('Nein'));start(1)`,
+  );
+  await Promise.resolve();
+  run(
+    `assert.ok(filling);assert.equal($('full').title,'Vollbild verlassen');$('full').click();assert.ok(!filling)`,
+  );
+});
+test("Zweiter Ritter steuert durchs Tor und trifft in der Tiefe; Waffenrollen und Wendung", () => {
+  const { run } = browser();
+  run(`start(2);game.films=[];const [p,q]=game.players;
+ keys.add('ArrowDown');for(let i=0;i<100;i++)game.update(1/120);keys.clear();assert.equal(game.castle.room,3);
+ const foe=game.castle.guards[0];foe.x=q.x;foe.y=q.y+65;q.weapon=7;q.recharge(3);pressed.add('KeyM');game.update(1/120);pressed.clear();assert.ok(foe.life<foe.max);
+ const z=q.y;game.update(1/120);assert.ok(q.y>z);render(game);
+ start(1,undefined,0);const a=game.players[0];keys.add('KeyA');game.update(.06);assert.ok(a.tilt>0&&a.tilt<1);render(game);game.update(.06);assert.ok(a.tilt<0);render(game);
+ a.stamina=10;a.riposte=1;foe.life=100;game.strike(a,foe,1,0);assert.equal(a.stamina,32);game.strike(a,foe,1,7,false,true);assert.ok(foe.mark>0);`);
 });

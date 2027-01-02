@@ -25,7 +25,9 @@ function hero(p, s = 1, title = false) {
     c.save();
     c.translate(x, y);
     const facing = title ? p.dir : p.swing > 0 ? p.facing : p.tilt;
-    c.scale((facing < 0 ? -1 : 1) * (0.48 + 0.52 * abs(facing)) * s, s);
+    const turn = 1 - abs(facing);
+    c.scale((facing < 0 ? -1 : 1) * (1 - 0.32 * turn) * s, s);
+    c.rotate(turn * 0.11);
     const sliding = clamp(p.slide * 10, 0, 1);
     c.scale(1 + sliding * 0.34, 1 - sliding * 0.5);
     if (p.airborne === "Schwimmen") {
@@ -90,7 +92,7 @@ function hero(p, s = 1, title = false) {
     c.rotate(cutting ? 0.09 * bladePose(p.swing).trail : walk ? 0.055 : 0);
     // Schwerer Mantel mit bewegtem Saum, Falten und schmaler Goldborte.
     const wind = time * (walk ? 8 : 3.2) + id;
-    const end = -12 - (walk ? 7 : 0) + sin(wind) * 1.2;
+    const end = (-12 - (walk ? 7 : 0) + sin(wind) * 1.2) * (1 - turn * 0.73);
     const hem = -4 - (walk ? 5 : 0) + cos(wind) * 1.4;
     const silk = wash(-19, hem, accent, cloth, ink, cloth);
     c.fillStyle = silk;
@@ -168,9 +170,18 @@ function hero(p, s = 1, title = false) {
     }
     for (let j = 0; j < 4; j++)
         line(-4, -19 + j * 0.7, 2, -17 - j * 0.35, j === 3 ? accent : ink, 0.64);
+    if (turn > 0) {
+        c.save();
+        c.globalAlpha *= turn;
+        lens(1, -22, 6, 6, steel);
+        line(-4, -22, 6, -22, ink, 1.6);
+        line(-2, -22, 4, -22, accent, 0.65);
+        line(1, -26, 1, -17, glint, 0.63);
+        c.restore();
+    }
     // Schulterplatten und der angewinkelte Schwertarm.
     const { angle, trail } = bladePose(cutting ? p.swing : 0);
-    const grip = 5 + 2.1 * trail - draw * 4;
+    const grip = 5 + 2.1 * trail - draw * 4 - turn * 3.2;
     const gripY = -10.4 - draw * 5 + trail * sin(angle) * 3.1;
     line(-2.4, -16, -2, -11, ink, 3);
     line(-2, -11, grip, gripY, ink, 2.85);
@@ -195,6 +206,7 @@ function hero(p, s = 1, title = false) {
     else if (title || p.weapon >= 0) {
         c.save();
         c.translate(grip, gripY);
+        c.scale(1 - turn * 0.85, 1);
         if (p.combo % 2 && cutting && !p.windup)
             c.scale(1, -1);
         if (draw > 0) {

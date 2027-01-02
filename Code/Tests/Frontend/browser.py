@@ -22,9 +22,13 @@ with sync_playwright() as pw:
     page.click('#help')
     page.click('#resume')
     page.click('#play')
+    page.wait_for_function("document.fullscreenElement || filling")
+    page.click('#full')
+    page.wait_for_function("!document.fullscreenElement && !filling")
+    page.keyboard.press('Enter')
     for key in ['d', 'ArrowRight', 'w', 'ArrowUp']:
         page.keyboard.down(key)
-    page.wait_for_function('game.players.every(p=>p.vx>0 && !p.ground)')
+    page.wait_for_function('game.castle && game.players.every(p=>p.vx>0 && p.y<120)')
     for key in ['d', 'ArrowRight', 'w', 'ArrowUp']:
         page.keyboard.up(key)
     page.keyboard.press('Escape')

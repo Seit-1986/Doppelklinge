@@ -1,21 +1,58 @@
-const defaults = [
-  ["KeyA", "KeyD", "KeyW", "KeyS", "ShiftLeft", "KeyQ", "KeyE"],
-  ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "KeyK", "KeyL"],
+const duoKeys = [
+  ["KeyA", "KeyD", "KeyW", "KeyS", "Tab", "KeyQ", "ShiftLeft"],
+  ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "KeyN", "Space", "KeyM"],
 ];
-let controls = defaults.map((row) => row.slice());
+const soloKeys = [
+  [...duoKeys[0].slice(0, 4), "KeyN", "Space", "KeyM"],
+  Array<string>(7).fill(""),
+];
+let controls = soloKeys;
 const keys = new Set<string>(),
   pressed = new Set<string>();
-function bind(id: number, action: number, code: string) {
-  const old = controls[id][action];
-  for (const row of controls) {
-    const slot = row.indexOf(code);
-    if (slot >= 0) row[slot] = old;
+const specials = [
+  "Sonnenkreis",
+  "Dornenwall",
+  "Hagel",
+  "Feuerregen",
+  "Mondflut",
+  "Blutpakt",
+  "Grabstoß",
+  ...arts,
+];
+type Film = { kind: "intro" | "boss" | "gift"; id: number; age: number };
+class DebugOptions {
+  god = false;
+  ghost = false;
+  peace = false;
+  boxes = false;
+  stats = false;
+  speed = 1;
+  get active() {
+    return (
+      this.god ||
+      this.ghost ||
+      this.peace ||
+      this.boxes ||
+      this.stats ||
+      this.speed !== 1
+    );
   }
-  controls[id][action] = code;
 }
 class Rider implements Swordsman {
+  yaw = 0;
   charges = Array(13).fill(0) as number[];
   altitude = 0;
+  recharge(amount: number) {
+    for (let i = 0; i < this.charges.length; i++)
+      this.charges[i] = Math.min(3, this.charges[i] + amount);
+  }
+  loadBolt(held: boolean, dt: number) {
+    this.chargeTime = this.weapon === 11 && held ? this.chargeTime + dt : 0;
+    if (this.chargeTime >= 1.55) {
+      this.charges[11] = 3;
+      this.chargeTime = 0;
+    }
+  }
   slide = 0;
   spin = 0;
   switchTime = 0;
@@ -175,6 +212,7 @@ interface Particle {
   size: number;
 }
 interface Progress {
+  castle?: number;
   secrets?: number[];
   replay?: number;
   direct?: boolean;
@@ -232,6 +270,32 @@ function migrate(data: Legacy): Progress {
   };
 }
 class Journey {
+  films: Film[] = [];
+  film(kind: Film["kind"], id: number) {
+    this.films.push({ kind, id, age: 0 });
+  }
+  debug = new DebugOptions();
+  assisted = false;
+  castle?: Castle;
+  get humans() {
+    return this.count === 1 ? [this.players[0]] : this.players;
+  }
+  get layout() {
+    return this.count === 1 ? soloKeys : duoKeys;
+  }
+  get companion() {
+    return this.count === 1 ? this.players[1] : undefined;
+  }
+  swap(p: Rider) {
+    if (p.windup > 0 || p.spin > 0) return;
+    p.switchTime = 0.34;
+    p.chargeTime = p.queued = p.swing = p.chain = 0;
+    p.weapon =
+      this.unlocked[
+        (this.unlocked.indexOf(p.weapon) + 1) % this.unlocked.length
+      ];
+    this.dirty = true;
+  }
   players: Rider[];
   dew: { x: number; y: number }[] = [];
   foes: Enemy[] = [];
@@ -267,7 +331,7 @@ class Journey {
   heart = false;
   ended = false;
   constructor(
-    count: number,
+    public count: number,
     data?: Progress,
     travel?: number,
     direct = data?.direct ?? false,
@@ -290,7 +354,7 @@ class Journey {
     for (let w = 7; w < 13; w++)
       if (!this.unlocked.includes(w)) this.unlocked.push(w);
     this.players = Array.from(
-      { length: count },
+      { length: 2 },
       (_, id) => new Rider(id, data?.weapons[id] ?? 0),
     );
     for (let k = 0; k < 56; k++) {
@@ -380,13 +444,15 @@ class Journey {
     return this.heart ? 6 : 5;
   }
   get focus() {
+    if (this.count === 1) return this.players[0].x;
     return this.players.reduce((sum, p) => sum + p.x, 0) / this.players.length;
   }
   get area() {
-    return region(this.focus);
+    return this.castle?.area ?? region(this.focus);
   }
   snapshot(): Progress {
     return {
+      castle: this.castle?.seals,
       secrets: [...this.secrets],
       replay: this.replay,
       direct: this.direct,
@@ -434,14 +500,15 @@ class Journey {
         s.turn = [0, 0];
         s.step = 0;
       }
-    this.zoom = 1;
+    this.zoom = 0.78;
     for (const p of this.players) {
       Object.assign(p, new Rider(p.id, p.weapon));
       p.x = this.checkpoint + p.id * 20;
       p.nearFire = this.checkpoint;
+      if (p === this.companion) p.cool = 0.25;
       p.hp = this.health;
     }
-    this.camera = clamp(this.focus, 240, edge - 240);
+    this.camera = clamp(this.focus, 240 / this.zoom, edge - 240 / this.zoom);
     this.light(this.checkpoint);
   }
   light(x: number) {
@@ -454,7 +521,15 @@ class Journey {
     this.announce("✦  Leuchtfeuer  ·  " + realms[biomes[region(x)]][5]);
   }
   hurt(p: Rider, fall = false, source?: Enemy) {
-    if (p.dead) return;
+    if (p.dead || this.debug.ghost) return;
+    if (this.debug.god) {
+      if (fall) {
+        p.x = this.boss ? arenaX(this.boss.b) + 40 : this.checkpoint;
+        p.y = 120;
+        p.vy = 0;
+      }
+      return;
+    }
     if (!fall) {
       if (p.guard && p.blockCD <= 0 && p.stamina >= 12) {
         p.blockCD = 0.29;
@@ -517,7 +592,7 @@ class Journey {
       e.life = Math.max(e.max / 2 - 0.01, e.life);
     if (e.kind === 3 && e.b >= 8 && e.stage < (e.b === 23 ? 3 : 2))
       e.life = Math.max(e.max * (1 - e.stage / (e.b === 23 ? 3 : 2)), e.life);
-    this.splatter(e, height);
+    if (!this.castle) this.splatter(e, height);
     if (
       spec &&
       e.kind !== 3 &&
@@ -544,6 +619,7 @@ class Journey {
     if (e.life > 0) this.sounds.push("impact");
     else {
       this.dirty = true;
+      for (const rider of this.players) rider.recharge(1);
       this.sounds.push("defeat");
       this.burst(e.x, e.y - 15, realms[biomes[e.b]][4], true);
     }
@@ -595,7 +671,7 @@ class Journey {
     }
   }
   targets() {
-    return this.boss ? [this.boss] : this.foes;
+    return this.castle?.guards ?? (this.boss ? [this.boss] : this.foes);
   }
   shoot(
     x: number,

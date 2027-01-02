@@ -8,8 +8,8 @@
   <main>
     <canvas
       id="world"
-      width="1440"
-      height="810"
+      width="1920"
+      height="1080"
       aria-label="Doppel Klinge – Spielwelt"
     ></canvas>
     <section id="menu">
@@ -36,7 +36,7 @@
           <path d="M8 5v14M16 5v14" stroke-width="4" />
         </svg>
       </button>
-      <button id="audio" aria-label="Ton umschalten" title="Ton (M)">
+      <button id="audio" aria-label="Ton umschalten" title="Ton">
         <svg viewBox="0 0 24 24">
           <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
           <path id="waves" d="M15 8q4 4 0 8M18 5q7 7 0 14" />
@@ -49,6 +49,12 @@
       </button>
     </nav>
     <div id="hud" hidden></div>
+    <aside id="touch">
+      <button id="touch0">←</button><button id="touch1">→</button
+      ><button id="touch2">↑</button><button id="touch3">↓</button
+      ><button id="touch4">Angriff</button><button id="touch5">Waffe</button
+      ><button id="touch6">Spezial</button>
+    </aside>
     <section id="panel" hidden></section>
   </main>
   <script src="phaser-core.js"></script>
@@ -67,6 +73,10 @@
   <script src="Runtime/world.js"></script>
   <script src="Runtime/frontier.js"></script>
   <script src="Runtime/visions.js"></script>
+  <script src="three-math.js"></script>
+  <script src="Runtime/castle.js"></script>
+  <script src="Runtime/vault.js"></script>
+  <script src="Runtime/cinema.js"></script>
   <script src="Runtime/game.js"></script>
   <script src="Runtime/art.js"></script>
   <script src="Runtime/browser.js"></script>

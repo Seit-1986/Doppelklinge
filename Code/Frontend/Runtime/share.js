@@ -80,7 +80,7 @@ function pagesCode() {
 function showShare(link, version) {
     const surface = link.querySelector("canvas").getContext("2d");
     link.href = pagesUrl;
-    link.querySelector("span").textContent = "Version " + version;
+    link.querySelector("span").textContent = version;
     surface.fillStyle = "#fff9e6";
     surface.fillRect(0, 0, 148, 148);
     surface.fillStyle = "#091322";

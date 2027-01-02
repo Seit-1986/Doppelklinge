@@ -174,7 +174,7 @@ function bloom() {
   low.drawImage(canvas, 0, 0, 320, 180);
   c.save();
   c.globalCompositeOperation = "lighter";
-  c.globalAlpha = 0.31;
+  c.globalAlpha = 0.14;
   c.drawImage(bloomBuffer, 0, 0, 480, 270);
   c.restore();
 }

@@ -11,9 +11,9 @@
   keys.clear();
   pressed.clear();
   for (const size of [1, 2]) {
-    start(size);
+    start(size, undefined, 0);
     const g = game;
-    check(g.players.length === size, "Gruppengröße");
+    check(g.humans.length === size && g.players.length === 2, "Gruppengröße");
     for (let b = 0; b < 8; b++) {
       if (b < 4) {
         for (const p of g.players) {
@@ -22,10 +22,10 @@
         }
         tick(61);
         check(g.unlocked.includes(b + 1), "Fund");
-        for (const p of g.players) pressed.add(controls[p.id][5]);
+        for (const p of g.humans) pressed.add(controls[p.id][5]);
         tick();
         check(
-          g.players.every((p) => p.weapon === b + 1),
+          g.humans.every((p) => p.weapon === b + 1),
           "Wahl " +
             [b, size, g.players.map((p) => [p.weapon, p.windup, p.dead])],
         );
@@ -59,7 +59,7 @@
         resting = new Set();
       for (let j = 0; j < 12000 && g.boss; j++) {
         keys.clear();
-        for (const p of g.players) {
+        for (const p of g.humans) {
           stages.add(g.boss.stage);
           life = g.boss.life;
           const dx = g.boss.x - p.x;

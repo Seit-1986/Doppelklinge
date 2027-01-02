@@ -1,6 +1,12 @@
 class Adventure extends Frontier {
+  enterCastle(seals = 0) {
+    this.reset();
+    this.castle = new Castle(region(this.checkpoint), seals);
+    this.castle.enter(this);
+    this.dirty = true;
+  }
   move(p: Rider, dt: number) {
-    const q = this.players[1 - p.id];
+    const q = this.count === 2 ? this.players[1 - p.id] : undefined;
     if (p.dead) {
       if (q && !q.dead) {
         p.x = q.x;
@@ -18,7 +24,7 @@ class Adventure extends Frontier {
       }
       return;
     }
-    const [left, right, up, down, fireKey, swap, art] = controls[p.id];
+    const [left, right, up, down, fireKey, swap, art] = this.layout[p.id];
     for (const k of [
       "cool",
       "inv",
@@ -66,7 +72,7 @@ class Adventure extends Frontier {
     if (!low && p.regen <= 0) p.stamina = Math.min(100, p.stamina + 41 * dt);
     if (p.dash <= 0) p.double = false;
     const step = pressed.has(right) ? 1 : pressed.has(left) ? -1 : 0;
-    p.tilt += (p.dir - p.tilt) * Math.min(1, dt * 19);
+    p.tilt += clamp(p.dir - p.tilt, -dt * 12, dt * 12);
     if (!low || !axis || axis !== p.dir) p.slideHeld = false;
     if (low && axis && p.ground && !p.slideHeld && p.dashCD <= 0 && !p.windup) {
       p.slideHeld = true;
@@ -98,23 +104,9 @@ class Adventure extends Frontier {
         p.tapWindow = 0.29;
       }
     }
-    if (pressed.has(swap) && p.windup <= 0 && p.spin <= 0) {
-      p.switchTime = 0.34;
-      p.chargeTime = p.queued = p.swing = p.chain = 0;
-      p.weapon =
-        this.unlocked[
-          (this.unlocked.indexOf(p.weapon) + 1) % this.unlocked.length
-        ];
-      this.dirty = true;
-    }
+    if (pressed.has(swap)) this.swap(p);
     const tap = pressed.has(fireKey);
-    if (p.weapon === 11 && keys.has(fireKey)) {
-      p.chargeTime += dt;
-      if (p.chargeTime >= 1.55) {
-        p.charges[11] = 3;
-        p.chargeTime = 0;
-      }
-    } else p.chargeTime = 0;
+    p.loadBolt(keys.has(fireKey), dt);
     if (pressed.has(art)) this.special(p);
     const seal = this.seals.find(
       (s) => !s.open && p.x >= s.x && p.x < s.x + sector,
@@ -210,15 +202,17 @@ class Adventure extends Frontier {
       edge - 9,
     );
     if (q && !q.dead) x = clamp(x, q.x - 600, q.x + 600);
-    for (const gate of this.barriers)
-      if (
-        p.x < gate.x &&
-        x >= gate.x - 9 &&
-        gate.guards.some((e) => e.life > 0)
-      )
-        x = gate.x - 9;
-    for (const s of this.seals)
-      if (!s.open && p.x < s.x + 438) x = Math.min(x, s.x + 424);
+    if (!this.debug.ghost && !this.debug.peace)
+      for (const gate of this.barriers)
+        if (
+          p.x < gate.x &&
+          x >= gate.x - 9 &&
+          gate.guards.some((e) => e.life > 0)
+        )
+          x = gate.x - 9;
+    if (!this.debug.ghost)
+      for (const s of this.seals)
+        if (!s.open && p.x < s.x + 438) x = Math.min(x, s.x + 424);
     for (let j = 0; j < biomes.length; j++) {
       const border = arenaX(j) + sector;
       if (!this.wins[j] && this.boss?.b !== j) {
@@ -240,6 +234,16 @@ class Adventure extends Frontier {
           p.y < y + h + 4
         )
           x = p.x;
+    if (this.debug.ghost) {
+      p.x = clamp(p.x + axis * dt * 240, 9, edge - 9);
+      p.y = clamp(
+        p.y + (Number(keys.has(down)) - Number(keys.has(up))) * dt * 240,
+        -418,
+        220,
+      );
+      p.vy = 0;
+      return;
+    }
     const distance = abs(p.x - x);
     p.x = x;
     const old = p.y;
@@ -346,10 +350,13 @@ class Adventure extends Frontier {
       this.sounds.push("pickup");
       this.burst(x, 184, gold, true);
       this.dirty = true;
+      this.film("gift", b + 1);
       this.announce("✦  " + weapons[b + 1]);
     }
     if (b >= 5 && !this.unlocked.includes(5)) {
       this.unlocked.push(5, 6);
+      this.film("gift", 5);
+      this.film("gift", 6);
       this.dirty = true;
       this.sounds.push("pickup");
       this.announce("✦ Schattendolche & Grabklinge · Waffe wechseln");
@@ -357,6 +364,7 @@ class Adventure extends Frontier {
     if (!this.heart && x < 27) {
       this.heart = this.dirty = true;
       this.sounds.push("pickup");
+      this.film("gift", 14);
       this.announce("♥ +1");
       for (const r of this.players) if (!r.dead) r.hp = this.health;
     }
@@ -365,11 +373,22 @@ class Adventure extends Frontier {
     if (e.life <= 0) return;
     e.flash -= dt;
     let q: Rider | undefined;
-    for (const p of this.players)
+    for (const p of this.humans)
       if (!p.dead && (!q || abs(p.x - e.x) < abs(q.x - e.x))) q = p;
     if (!q || abs(q.x - e.x) > (e.kind === 3 ? 480 : e.profile ? 222 : 410))
       return;
     e.cool -= dt;
+    if (
+      e.kind === 3 &&
+      e.stage > 1 &&
+      e.turn % 3 === 2 &&
+      e.cool <= 0 &&
+      e.cool > -dt &&
+      !e.hidden
+    ) {
+      for (const d of [-1, 1])
+        this.shoot(q.x + 48 * d, 0, 0, 0, red, 9, "bolt", 0, e);
+    }
     if (e.b >= 8) {
       if (e.kind === 3) this.guardian(e, q, dt);
       else this.wildlife(e, q, dt);
@@ -393,7 +412,7 @@ class Adventure extends Frontier {
       if (e.kind === 1) e.y = e.base - 24 - 18 * cos(t);
       if (e.kind === 2)
         e.x = e.home + clamp(q.x - e.home, -30, 30) * Math.max(0, sin(t));
-      if (e.cool <= 0 && abs(q.x - e.x) < 170 && e.kind !== 0) {
+      if (e.cool <= 0 && abs(q.x - e.x) < 170) {
         e.cool = 2.15 - 0.18 * e.b;
         const a = Math.atan2(q.y - e.y, q.x - e.x);
         for (const slope of e.kind === 1 ? [-0.16, 0.16] : [0])
@@ -404,7 +423,7 @@ class Adventure extends Frontier {
             sin(a + slope) * 103,
             realms[biomes[e.b]][4],
             3,
-            ["normal", "return", "normal", "wave"][e.b],
+            e.kind === 0 ? "wave" : e.kind === 2 ? "return" : "normal",
             0,
             e,
           );
@@ -634,7 +653,7 @@ class Adventure extends Frontier {
       s.kind = "normal";
     }
     if (s.kind === "wave") s.vy = cos(s.life * 7) * 70;
-    if (s.kind !== "bolt" && this.mode === "Seite")
+    if (!this.castle && s.kind !== "bolt" && this.mode === "Seite")
       s.vx += this.air.wind * dt * 0.51;
     if (s.kind === "hammer" && (s.x < arenaX(14) + 8 || s.x > arenaX(14) + 472))
       s.vx *= -1;
@@ -702,6 +721,8 @@ class Adventure extends Frontier {
     if (this.boss) {
       if (this.boss.life <= 0) {
         const b = this.boss.b;
+        this.film("boss", b);
+        if (b === 4 && !this.dashUnlocked) this.film("gift", 13);
         this.boss = null;
         this.shots = [];
         this.dirty = true;
@@ -730,14 +751,14 @@ class Adventure extends Frontier {
     )
       return;
     if (
-      this.players.every((p) => !p.dead && p.x >= x - 62 && p.x < x + sector)
+      this.humans.every((p) => !p.dead && p.x >= x - 62 && p.x < x + sector)
     ) {
       this.story = tales[b][0];
       this.storyTime = 3.6;
       this.announce(tales[b][0]);
       this.ttl = 4;
       this.shots = [];
-      this.boss = new Enemy(b, x + 340, 204, 3, this.players.length === 2);
+      this.boss = new Enemy(b, x + 340, 204, 3, this.count === 2);
       for (const p of this.players) {
         p.x = x + 25 + 26 * p.id;
         p.inv = 1;
@@ -755,7 +776,7 @@ class Adventure extends Frontier {
     this.lift +=
       (Math.min(0, (high + low) / 2 - 146) - this.lift) * Math.min(1, dt * 9);
     const target = Math.min(
-      1,
+      0.78,
       178 / (low - high + 22),
       this.boss ? 0.98 : Math.min(1, 480 / (spread + 160)),
     );
@@ -778,8 +799,13 @@ class Adventure extends Frontier {
     this.lift = this.storyTime = this.curtain = 0;
     this.mode = this.nextMode = "Seite";
     this.broken.clear();
+    this.castle?.enter(this);
   }
   update(dt: number) {
+    if (this.castle) {
+      this.castle.update(this, dt);
+      return;
+    }
     this.storyTime -= dt;
     if (this.prepare(dt)) return;
     this.elapsed += dt;
@@ -798,11 +824,14 @@ class Adventure extends Frontier {
       s.vy += 235 * dt;
       return (s.t -= dt) > 0;
     });
-    for (const p of this.players) this.move(p, dt);
-    for (const e of this.targets()) this.enemyTurn(e, dt);
+    for (const p of this.players) p.recharge(dt * 0.32);
+    for (const p of this.humans) this.move(p, dt);
+    if (this.companion) escort(this, this.companion, dt);
+    if (!this.debug.peace)
+      for (const e of this.targets()) this.enemyTurn(e, dt);
     this.shots = this.shots.filter((s) => this.project(s, dt));
     this.encounters();
-    if (this.players.every((p) => p.dead)) {
+    if (this.humans.every((p) => p.dead)) {
       this.reset();
       return;
     }

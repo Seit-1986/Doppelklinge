@@ -14,6 +14,7 @@ class Frontier extends Journey {
     return climate(this.area, this.elapsed);
   }
   get chamber() {
+    if (this.castle) return undefined;
     const focus = this.focus;
     return this.seals.find(
       (s) => !s.open && focus >= s.x && focus < s.x + sector,
@@ -39,7 +40,7 @@ class Frontier extends Journey {
             : "Seite";
     if (desired !== this.nextMode) {
       this.nextMode = desired;
-      this.curtain = 0.72;
+      this.curtain = 0.38;
       this.sounds.push("view");
     }
     if (this.curtain > 0) {
@@ -167,7 +168,7 @@ class Frontier extends Journey {
     );
   }
   gain(p: Rider, w = p.weapon) {
-    if (w >= 7) p.charges[w] = Math.min(3, p.charges[w] + 1);
+    p.charges[w] = Math.min(3, p.charges[w] + 1);
   }
   strike(
     p: Rider,
@@ -198,9 +199,17 @@ class Frontier extends Journey {
       e.stagger = 1;
     }
     if (w === 7 && special && (e.kind !== 3 || e.b !== 8)) e.mark = 2;
+    if (w === 1 && !special && abs(p.x - e.x) > 39) e.stagger = 0.58;
+
     const hp = e.life;
     this.hit(e, dmg, w, p.y - 11, crit);
-    if (!special && hp !== e.life) this.gain(p, w);
+    if (!special && hp !== e.life) {
+      this.gain(p, w);
+      if (w === 5 && crit) p.hp = Math.min(this.health, p.hp + 1);
+      // Die letzte Doppelklinge reißt eine Lücke, aber nur nach der vollen Folge.
+      if (w === 7 && crit) e.mark = 1.3;
+      if (w === 0 && p.riposte > 0) p.stamina = Math.min(100, p.stamina + 22);
+    }
   }
   bolt(p: Rider, special = false) {
     const w = p.weapon,
@@ -251,8 +260,7 @@ class Frontier extends Journey {
   }
   special(p: Rider) {
     const w = p.weapon;
-    if (w < 7 || p.charges[w] < 3 || p.spin > 0 || p.windup > 0 || p.dash > 0)
-      return;
+    if (p.charges[w] < 3 || p.spin > 0 || p.windup > 0 || p.dash > 0) return;
     p.charges[w] = 0;
     p.chargeTime = 0;
     p.spin = 0.48;
@@ -263,9 +271,29 @@ class Frontier extends Journey {
     this.sounds.push("art");
     this.burst(p.x, p.y - 10, blue, true);
     const s = this.chamber;
+    if (this.castle) {
+      const target = this.targets()
+        .filter((e) => e.life > 0)
+        .sort((a, b) => distanceTo(a, p) - distanceTo(b, p))[0];
+      if (target) {
+        p.facing = p.dir = Math.sign(target.x - p.x) || 1;
+        p.yaw = Math.atan2(target.x - p.x, target.y - p.y);
+      }
+    }
     if (s && this.switchInReach(p, s)) this.complete(s);
     if (w === 11) {
       this.bolt(p, true);
+      return;
+    }
+    if (w < 7) {
+      const radius = [82, 116, 245, 200, 170, 54, 102][w];
+      if (w === 1) p.inv = 1.6;
+      if (w === 5) p.hp = Math.min(this.health, p.hp + 2);
+      for (const e of this.targets())
+        if (Math.hypot(p.x - e.x, p.y - e.y) < radius) {
+          if (w === 6) e.stagger = 1.5;
+          this.strike(p, e, [14, 10, 9, 13, 16, 24, 32][w], w, true, true);
+        }
       return;
     }
     const reach = [118, 145, 185, 245, 0, 128][w - 7];
@@ -273,9 +301,13 @@ class Frontier extends Journey {
     if (w === 12) this.reflect(p, reach);
     for (const e of this.targets())
       if (
-        abs(e.x - p.x) <= reach &&
-        abs(e.y - p.y) < (w === 9 ? 130 : 63) &&
-        (!p.thrust || (e.x - p.x) * p.dir >= -15)
+        this.castle
+          ? distanceTo(e, p) <= reach &&
+            (!p.thrust ||
+              (e.x - p.x) * sin(p.yaw) + (e.y - p.y) * cos(p.yaw) >= -15)
+          : abs(e.x - p.x) <= reach &&
+            abs(e.y - p.y) < (w === 9 ? 130 : 63) &&
+            (!p.thrust || (e.x - p.x) * p.dir >= -15)
       )
         this.strike(p, e, w === 8 ? 32 : 21, w, true);
   }
@@ -345,7 +377,7 @@ class Frontier extends Journey {
       if (alcove && abs(p.y - alcove.y) < 25) {
         this.secrets.add(b);
         this.dirty = true;
-        p.charges.fill(3, 7);
+        p.charges.fill(3);
         p.hp = this.health;
         this.announce("Geheimkammer · alle Spezialattacken aufgeladen");
         this.sounds.push("seal");
@@ -379,7 +411,7 @@ class Frontier extends Journey {
     if (
       e.b === 13 &&
       e.cool > 0.65 &&
-      pressed.has(controls[p.id][4]) &&
+      pressed.has(this.layout[p.id][4]) &&
       abs(p.y - e.base) < 24 &&
       abs(x - 225) < 55
     ) {
